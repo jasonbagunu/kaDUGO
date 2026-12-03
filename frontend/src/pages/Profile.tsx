@@ -7,8 +7,8 @@ import { getSession, roleLabel } from "../components/RequireAuth";
 import { setSession } from "../lib/session";
 import { api, errorMessage } from "../lib/api";
 
-// "My Profile": opened from the profile icon. Every role (Super Admin, Admin,
-// MedTech) sees their own account here and can edit name/email and password.
+// "My Profile": opened from the profile icon. Every role (Admin and
+// Medical Staff) sees their own account here and can edit name/email and password.
 export default function Profile() {
   const { toast, showToast } = useData();
   const session = getSession();

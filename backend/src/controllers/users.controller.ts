@@ -8,18 +8,16 @@ import { nextId } from "../lib/ids";
 import { logAudit } from "../lib/audit";
 import { emailSchema, nameSchema, passwordSchema, usernameSchema } from "../lib/userSchemas";
 
-// Who may manage whom. Admin -> MedTech only. Super Admin -> Admin and MedTech
-// (Super Admin accounts are never managed through the API).
+// Who may manage whom. Admin -> Admin and Medical Staff accounts (never their own,
+// which is excluded in the handlers). Medical Staff manage no accounts.
 const MANAGEABLE_ROLES: Record<Role, Role[]> = {
-  SUPER_ADMIN: ["ADMIN", "MEDTECH"],
-  ADMIN: ["MEDTECH"],
-  MEDTECH: [],
+  ADMIN: ["ADMIN", "MEDICAL_STAFF"],
+  MEDICAL_STAFF: [],
 };
 
 const ROLE_LABEL: Record<Role, string> = {
-  SUPER_ADMIN: "Super Admin",
   ADMIN: "Admin",
-  MEDTECH: "MedTech",
+  MEDICAL_STAFF: "Medical Staff",
 };
 
 // Never include passwordHash in what is sent back.
@@ -35,7 +33,7 @@ const userSelect = {
   createdById: true,
 } as const;
 
-const roleSchema = z.enum(["SUPER_ADMIN", "ADMIN", "MEDTECH"]);
+const roleSchema = z.enum(["ADMIN", "MEDICAL_STAFF"]);
 
 const createSchema = z.object({
   name: nameSchema,
@@ -77,7 +75,10 @@ async function assertUnique(fields: { username?: string; email?: string }, exclu
 }
 
 // Loads a user and makes sure the signed-in person is allowed to manage them.
-async function loadManageableUser(id: string, actorRole: Role) {
+async function loadManageableUser(id: string, actorRole: Role, actorId?: string) {
+  if (actorId && id === actorId) {
+    throw new AppError(403, "You cannot change your own account here. Use your profile page instead.");
+  }
   const target = await prisma.user.findUnique({ where: { id }, select: userSelect });
   if (!target) throw new AppError(404, "User not found.");
   if (!manageableBy(actorRole).includes(target.role)) {
@@ -88,19 +89,20 @@ async function loadManageableUser(id: string, actorRole: Role) {
 
 const listQuerySchema = z.object({
   search: z.string().trim().optional(),
-  role: z.enum(["ADMIN", "MEDTECH"]).optional(),
+  role: z.enum(["ADMIN", "MEDICAL_STAFF"]).optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(10),
 });
 
 // Searchable, filterable and paged. The role filter can only narrow the accounts the
-// signed-in person may manage; it can never widen it (an Admin still sees MedTechs only).
+// signed-in person may manage; it can never widen it (it never shows your own account).
 export const listUsers = asyncHandler(async (req, res) => {
   const { search, role, status, page, pageSize } = listQuerySchema.parse(req.query);
   const allowed = manageableBy(req.user!.role);
 
   const where: Prisma.UserWhereInput = {
+    id: { not: req.user!.id }, // your own account is edited from the profile page
     role: { in: role ? allowed.filter((r) => r === role) : allowed },
     ...(status ? { status } : {}),
     ...(search
@@ -118,8 +120,8 @@ export const listUsers = asyncHandler(async (req, res) => {
   const [users, total, activeCount, inactiveCount] = await Promise.all([
     prisma.user.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * pageSize, take: pageSize, select: userSelect }),
     prisma.user.count({ where }),
-    prisma.user.count({ where: { role: { in: allowed }, status: "ACTIVE" } }),
-    prisma.user.count({ where: { role: { in: allowed }, status: "INACTIVE" } }),
+    prisma.user.count({ where: { id: { not: req.user!.id }, role: { in: allowed }, status: "ACTIVE" } }),
+    prisma.user.count({ where: { id: { not: req.user!.id }, role: { in: allowed }, status: "INACTIVE" } }),
   ]);
   res.json({ users, items: users, total, page, pageSize, activeCount, inactiveCount });
 });
@@ -185,7 +187,7 @@ export const createUser = asyncHandler(async (req, res) => {
 export const updateUser = asyncHandler(async (req, res) => {
   const actor = req.user!;
   const data = updateSchema.parse(req.body);
-  const target = await loadManageableUser(String(req.params.id), actor.role);
+  const target = await loadManageableUser(String(req.params.id), actor.role, actor.id);
 
   if (data.role && !manageableBy(actor.role).includes(data.role)) {
     throw new AppError(403, `You are not allowed to assign the ${ROLE_LABEL[data.role]} role.`);
@@ -225,7 +227,7 @@ export const updateUser = asyncHandler(async (req, res) => {
 export const setUserStatus = asyncHandler(async (req, res) => {
   const actor = req.user!;
   const { status } = statusSchema.parse(req.body);
-  const target = await loadManageableUser(String(req.params.id), actor.role);
+  const target = await loadManageableUser(String(req.params.id), actor.role, actor.id);
 
   const user = await prisma.$transaction(async (tx) => {
     const updated = await tx.user.update({

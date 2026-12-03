@@ -4,7 +4,7 @@ import { createDonation, getDonation, listDonations } from "../controllers/donat
 
 const router = Router();
 
-router.use(authenticate, requireRole("ADMIN", "MEDTECH"));
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 
 router.get("/", listDonations);
 router.post("/", createDonation);

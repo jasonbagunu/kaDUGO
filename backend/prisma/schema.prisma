@@ -26,9 +26,8 @@ datasource db {
 // ─────────────────────────── Enums ───────────────────────────
 
 enum Role {
-  SUPER_ADMIN
-  ADMIN
-  MEDTECH
+  ADMIN // system administration: accounts, settings, audit logs, backup
+  MEDICAL_STAFF // blood-bank operations: donors, donations, testing, inventory, events
 }
 
 enum UserStatus {
@@ -124,7 +123,7 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  // Who created this account (Super Admin creates Admins, Admins create MedTechs)
+  // Who created this account (an Admin creates Admin and Medical Staff accounts)
   createdById  String?
   createdBy    User?   @relation("UserCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdUsers User[]  @relation("UserCreator")
@@ -160,6 +159,10 @@ model DonationEvent {
   status           EventStatus @default(UPCOMING)
   registrationOpen Boolean     @default(true)
 
+  // Set when an event that already has records is "removed": it is hidden from
+  // active lists but kept, so historical donations and reports stay intact.
+  archivedAt DateTime?
+
   // Unguessable token for the public registration link, so the link cannot
   // be found by counting up event IDs.
   publicToken String   @unique @default(uuid())
@@ -174,6 +177,7 @@ model DonationEvent {
 
   @@index([date])
   @@index([status])
+  @@index([archivedAt])
   @@map("donation_events")
 }
 
@@ -355,7 +359,7 @@ model UnitActivity {
 
 // ─────────────────────────── System ───────────────────────────
 
-// System-wide activity trail (Super Admin only). User name and role are copied
+// System-wide activity trail (Admin only). User name and role are copied
 // into the row so the history stays readable even if the account is removed.
 model AuditLog {
   id        Int      @id @default(autoincrement())

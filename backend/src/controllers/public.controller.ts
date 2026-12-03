@@ -49,7 +49,7 @@ function publicEvent(e: DonationEvent) {
 
 async function findEventByToken(token: string) {
   const event = await prisma.donationEvent.findUnique({ where: { publicToken: token } });
-  if (!event) throw new AppError(404, "This registration link is not valid.");
+  if (!event || event.archivedAt) throw new AppError(404, "This registration link is not valid.");
   return event;
 }
 

@@ -14,22 +14,22 @@ import { clearSession, getSession, roleLabel } from "./RequireAuth";
 import { SESSION_EVENT } from "../lib/session";
 import type { Role } from "../data/mock";
 
-const ALL_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "MEDTECH"];
+const ALL_ROLES: Role[] = ["ADMIN", "MEDICAL_STAFF"];
 
 const navItems: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; roles: Role[] }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, roles: ALL_ROLES },
   { to: "/events", label: "Donation Events", icon: Calendar, roles: ALL_ROLES },
   { to: "/pre-registrations", label: "Pre-Registrations", icon: ClipboardList, roles: ALL_ROLES },
-  { to: "/donors", label: "Donors", icon: Users, roles: ["ADMIN", "MEDTECH"] },
-  { to: "/donations", label: "Donations", icon: Droplets, roles: ["ADMIN", "MEDTECH"] },
-  { to: "/blood-units", label: "Blood Units", icon: Droplet, roles: ["ADMIN", "MEDTECH"] },
-  { to: "/testing", label: "Blood Testing", icon: FlaskConical, roles: ["ADMIN", "MEDTECH"] },
-  { to: "/inventory", label: "Inventory", icon: Package, roles: ["ADMIN", "MEDTECH"] },
-  { to: "/analytics", label: "Analytics & Reports", icon: BarChart3, roles: ["ADMIN", "MEDTECH"] },
-  { to: "/users", label: "Users & Access", icon: ShieldCheck, roles: ["SUPER_ADMIN", "ADMIN"] },
-  { to: "/audit-logs", label: "Audit Logs", icon: History, roles: ["SUPER_ADMIN"] },
+  { to: "/donors", label: "Donors", icon: Users, roles: ["MEDICAL_STAFF"] },
+  { to: "/donations", label: "Donations", icon: Droplets, roles: ["MEDICAL_STAFF"] },
+  { to: "/blood-units", label: "Blood Units", icon: Droplet, roles: ["MEDICAL_STAFF"] },
+  { to: "/testing", label: "Blood Testing", icon: FlaskConical, roles: ["MEDICAL_STAFF"] },
+  { to: "/inventory", label: "Inventory", icon: Package, roles: ["MEDICAL_STAFF"] },
+  { to: "/analytics", label: "Analytics & Reports", icon: BarChart3, roles: ["MEDICAL_STAFF"] },
+  { to: "/users", label: "Users & Access", icon: ShieldCheck, roles: ["ADMIN"] },
+  { to: "/audit-logs", label: "Audit Logs", icon: History, roles: ["ADMIN"] },
   { to: "/manual", label: "User Manual", icon: BookOpen, roles: ALL_ROLES },
-  { to: "/settings", label: "Settings", icon: Settings, roles: ["SUPER_ADMIN"] },
+  { to: "/settings", label: "Settings", icon: Settings, roles: ["ADMIN"] },
 ];
 
 const pageTitles: Record<string, { title: string; breadcrumbs: string[] }> = {
@@ -70,7 +70,7 @@ export default function Layout() {
     window.addEventListener(SESSION_EVENT, sync);
     return () => window.removeEventListener(SESSION_EVENT, sync);
   }, []);
-  const currentUser = { name: session?.name ?? "Unknown User", role: session?.role ?? "MEDTECH" as Role };
+  const currentUser = { name: session?.name ?? "Unknown User", role: session?.role ?? "MEDICAL_STAFF" as Role };
   const initials = currentUser.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   const visibleNavItems = navItems.filter((item) => item.roles.includes(currentUser.role));
 
@@ -87,8 +87,8 @@ export default function Layout() {
     system: { label: "System", chip: "bg-slate-100 text-slate-700 border-slate-200" },
     other: { label: "Other", chip: "bg-purple-50 text-purple-700 border-purple-200" },
   };
-  // Super Admin has no blood-bank records, so only the categories that apply to them are listed.
-  const CATEGORIES: NotifCategory[] = currentUser.role === "SUPER_ADMIN" ? ["events", "system"] : ["emergency", "events", "other"];
+  // Admin has no blood-bank records, so only the categories that apply to them are listed.
+  const CATEGORIES: NotifCategory[] = currentUser.role === "ADMIN" ? ["events", "system"] : ["emergency", "events", "other"];
 
   // Live updates: connect while signed in, and re-read the alerts whenever the
   // server says something changed (a unit quarantined, an event added, ...).
@@ -114,7 +114,7 @@ export default function Layout() {
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
-    const operational = currentUser.role !== "SUPER_ADMIN";
+    const operational = currentUser.role !== "ADMIN";
     (async () => {
       const list: Notification[] = [];
       try {
@@ -146,7 +146,7 @@ export default function Layout() {
         for (const t of inventory?.byBloodType.filter((b) => b.isLowStock) ?? []) {
           list.push({
             id: `lowstock-${t.bloodType}`, category: "emergency", icon: Siren, iconClass: "text-red-600 bg-red-50",
-            text: t.usable === 0 ? `No Blood: no usable ${t.bloodType} units in stock (minimum ${t.lowStockThreshold}).` : `Low stock: only ${t.usable} usable ${t.bloodType} unit${t.usable === 1 ? "" : "s"} (minimum ${t.lowStockThreshold}).`,
+            text: t.usable === 0 ? `No Stock: no usable ${t.bloodType} units available (minimum ${t.lowStockThreshold}).` : `Low stock: only ${t.usable} usable ${t.bloodType} unit${t.usable === 1 ? "" : "s"} (minimum ${t.lowStockThreshold}).`,
             to: "/inventory",
           });
         }
@@ -163,7 +163,7 @@ export default function Layout() {
           }
         }
 
-        // System (Super Admin)
+        // System (Admin)
         if (inactiveUsers && inactiveUsers.total > 0) {
           list.push({
             id: "inactive-users", category: "system", icon: ServerCog, iconClass: "text-slate-600 bg-slate-100",
@@ -242,9 +242,9 @@ export default function Layout() {
     const seq = ++searchSeq.current;
     if (!q) { setSearchGroups([]); return; }
     const enc = encodeURIComponent(q);
-    const operational = currentUser.role !== "SUPER_ADMIN";
+    const operational = currentUser.role !== "ADMIN";
     (async () => {
-      const manages = currentUser.role !== "MEDTECH";
+      const manages = currentUser.role === "ADMIN";
       const [donors, units, donations, events, users, preRegs] = await Promise.all([
         operational ? api<Paged<ApiDonor>>(`/donors?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
         operational ? api<Paged<ApiUnit>>(`/blood-units?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
@@ -442,7 +442,7 @@ export default function Layout() {
                 onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
                 onFocus={() => searchQuery && setSearchOpen(true)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder={currentUser.role === "SUPER_ADMIN" ? "Quick search: accounts, events..." : "Quick search: donors, units..."}
+                placeholder={currentUser.role === "ADMIN" ? "Quick search: accounts, events..." : "Quick search: donors, units..."}
                 className="pl-9 pr-8 py-1.5 border border-[#E8E5E2] rounded-lg text-sm bg-[#F9F8F7] focus:outline-none focus:ring-2 focus:ring-[#7C2D3E]/20 focus:border-[#7C2D3E] w-52 text-[#1C1C2E]"
               />
               {searchQuery && (

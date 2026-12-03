@@ -4,7 +4,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { logAudit } from "../lib/audit";
 import { manilaTodayString } from "../lib/today";
 
-// A full copy of the database as one JSON file (Super Admin only).
+// A full copy of the database as one JSON file (Admin only).
 // WARNING: it contains personal and medical records and password hashes, so
 // the file must be stored and shared like any confidential record.
 export const exportBackup = asyncHandler(async (req, res) => {

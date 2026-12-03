@@ -1,5 +1,5 @@
 import { createBrowserRouter, redirect } from "react-router";
-import RequireAuth, { RequireAnyRole, RequireAdminOrAbove, RequireOperationalStaff, RequireSuperAdmin } from "./components/RequireAuth";
+import RequireAuth, { RequireAnyRole, RequireAdmin, RequireOperationalStaff } from "./components/RequireAuth";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -47,9 +47,9 @@ export const router = createBrowserRouter([
           // what to say based on which role got redirected here.
           { path: "access-denied", Component: AccessDenied },
 
-          // SUPER_ADMIN, ADMIN, and MEDTECH — shared overview/scheduling
+          // ADMIN and MEDICAL_STAFF — shared overview/scheduling
           // pages. Dashboard, Events, and Pre-Registrations stay reachable by
-          // Super Admin (system overview + donation-drive scheduling), even
+          // Admin (system overview + donation-drive scheduling), even
           // though they're excluded from the medical/operational modules below.
           {
             Component: RequireAnyRole,
@@ -64,8 +64,8 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // ADMIN and MEDTECH only — medical/operational record-keeping.
-          // Super Admin is deliberately excluded: they're system/IT
+          // MEDICAL_STAFF only — medical/operational record-keeping.
+          // Admin is deliberately excluded: they're system
           // administration, not blood-bank staff, so they don't interfere
           // with donor, donation, testing, blood unit, inventory, or
           // analytics data.
@@ -84,20 +84,11 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // SUPER_ADMIN and ADMIN — Admin can manage MedTech accounts only;
-          // Super Admin can manage both Admin and MedTech accounts.
-          // Users.tsx itself scopes what each role sees/can do there.
+          // ADMIN only — accounts, system configuration, audit trail and backup.
           {
-            Component: RequireAdminOrAbove,
+            Component: RequireAdmin,
             children: [
               { path: "users", Component: Users },
-            ],
-          },
-
-          // SUPER_ADMIN only — system configuration, audit trail, and backup/restore.
-          {
-            Component: RequireSuperAdmin,
-            children: [
               { path: "settings", Component: Settings },
               { path: "audit-logs", Component: AuditLogs },
             ],

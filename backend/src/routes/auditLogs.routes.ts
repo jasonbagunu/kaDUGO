@@ -4,7 +4,7 @@ import { listAuditLogs } from "../controllers/auditLogs.controller";
 
 const router = Router();
 
-// Super Admin only.
-router.get("/", authenticate, requireRole("SUPER_ADMIN"), listAuditLogs);
+// Admin only.
+router.get("/", authenticate, requireRole("ADMIN"), listAuditLogs);
 
 export default router;

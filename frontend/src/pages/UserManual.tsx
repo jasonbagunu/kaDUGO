@@ -4,7 +4,7 @@ import {
   Search, Users, Droplets, FlaskConical, Droplet, Package, BarChart3, FileText, Rocket,
   Calendar, ShieldCheck, History, Lightbulb, ChevronRight, Info, type LucideIcon,
 } from "lucide-react";
-import { PageHeader, SearchInput } from "../components/ui";
+import { PageHeader } from "../components/ui";
 import { getSession } from "../lib/session";
 import type { Role } from "../data/mock";
 
@@ -16,8 +16,8 @@ type Section = {
   id: string; title: string; icon: LucideIcon; roles: Role[]; to?: string; img?: string;
   intro: string; steps?: string[]; tips?: string[]; subs?: { title: string; steps: string[] }[];
 };
-const STAFF: Role[] = ["ADMIN", "MEDTECH"];
-const ALL: Role[] = ["SUPER_ADMIN", "ADMIN", "MEDTECH"];
+const STAFF: Role[] = ["MEDICAL_STAFF"];
+const ALL: Role[] = ["ADMIN", "MEDICAL_STAFF"];
 
 const SECTIONS: Section[] = [
   {
@@ -26,14 +26,14 @@ const SECTIONS: Section[] = [
     steps: [
       "Open kaDUGO, type your **username** and **password**, then click **Sign In**.",
       "Use the **sidebar** on the left to open pages. It only shows the pages your role may use.",
-      "Use the **search box** at the top to jump to a donor, blood unit, donation, event or pre-registration (Super Admin: accounts, events and pre-registrations).",
+      "Use the **search box** at the top to jump to a donor, blood unit, donation, event or pre-registration (Admin: accounts, events and pre-registrations).",
       "Click the **bell** for alerts (Emergency, Donation Events, System, Other). Click an alert to open the record.",
       "Click the **round profile icon** to change your name, email or password. A new password needs 8+ characters with uppercase, lowercase, number and special character.",
       "Click **Log out** at the bottom of the sidebar, then **Confirm Logout**.",
     ],
     tips: [
       "Lists, counts and notifications refresh by themselves when a colleague saves a change. The **Live** badge shows this is working.",
-      "A blood type with **no usable units** shows **No Blood** instead of 0 on the Dashboard and Inventory pages.",
+      "A blood type with **no usable units** shows **No Blood** and a **No Stock** status instead of 0 on the Dashboard and Inventory pages.",
     ],
   },
   {
@@ -59,7 +59,7 @@ const SECTIONS: Section[] = [
     tips: [
       "Allowed ages are 16 to 65. Under 18 needs parental consent; over 65 needs physician clearance (tick the box).",
       "A donor can donate again 84 days after the last completed donation. The **Donation Eligibility** card shows the next date.",
-      "Only an Admin can remove a donor. A donor with donations cannot be removed; set the status to **Inactive**.",
+      "A donor with donation records cannot be removed; set the status to **Inactive** instead.",
     ],
   },
   {
@@ -81,7 +81,7 @@ const SECTIONS: Section[] = [
     intro: "Every unit must be screened before use. Results are entered by hand.",
     steps: [
       "Open **Blood Testing**. The **Pending Testing** tab lists units waiting for screening.",
-      "Click **Record Result** beside a unit (or **Record Test Result** at the top).",
+      "Click **Record Result** beside a unit (or **Record Test Result** at the top). From the **Donations** page you can also click **Blood Testing** on a donation: it opens the form for that donation's unit, or shows its saved result if testing is already done.",
       "Check the **blood unit** and **testing date**. **Tested By** is filled from your login.",
       "Mark each required test (HBsAg, Anti-HCV, HIV, Syphilis, Malaria) as **Reactive** or **Non-Reactive**.",
       "Click **Save Test Result**. The **Results Recorded** tab keeps the history.",
@@ -111,8 +111,8 @@ const SECTIONS: Section[] = [
       "Use the search box and filters (blood type, status) in the unit list. Click **View** to open a unit.",
     ],
     tips: [
-      "**No Blood** means there are zero usable units of that type.",
-      "**LOW STOCK** appears when usable units fall under the minimum for that blood type. **Expiring** means within 7 days.",
+      "**No Stock** (shown with **No Blood**) means there are zero usable units of that blood type.",
+      "**LOW STOCK** appears when a blood type still has some units but fewer than its minimum. **Expiring** means within 7 days.",
     ],
   },
   {
@@ -141,12 +141,13 @@ const SECTIONS: Section[] = [
       "Open **Donation Events** and click **Create Event**. Fill in name, date, times, location, organizer and contact number.",
       "Open an event to copy its **public registration link** or **QR Code** for donors.",
       "On **Pre-Registrations**, search or filter people. On the day, click **Update Status** and choose **Arrived** or **Did Not Arrive**.",
-      "Admin and MedTech: click **Register Donor** for someone who arrived and is not yet a donor.",
+      "Medical Staff: click **Register Donor** for someone who arrived and is not yet a donor.",
+      "To remove an event, click **Remove** on its card or on its page (Medical Staff can also use **Remove Event** on the Donations page). Read the message, then confirm.",
     ],
   },
   {
-    id: "users", title: "Users & Access", icon: ShieldCheck, roles: ["SUPER_ADMIN", "ADMIN"], to: "/users", img: "users",
-    intro: "Create and manage staff accounts. Super Admin manages Admin and MedTech; Admin manages MedTech.",
+    id: "users", title: "Users & Access", icon: ShieldCheck, roles: ["ADMIN"], to: "/users", img: "users",
+    intro: "Create and manage Admin and Medical Staff accounts. Your own account is changed from your profile page.",
     steps: [
       "Open **Users & Access** and click **Add User**.",
       "Enter the full name, username, email, role and a strong password. Taken usernames or emails are flagged as you type.",
@@ -154,7 +155,7 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    id: "audit", title: "Audit Logs & Backup", icon: History, roles: ["SUPER_ADMIN"], to: "/audit-logs", img: "audit",
+    id: "audit", title: "Audit Logs & Backup", icon: History, roles: ["ADMIN"], to: "/audit-logs", img: "audit",
     intro: "Review activity and download a backup.",
     steps: [
       "Open **Audit Logs**. Search by user, action or details, or use the **All Actions** list.",
@@ -181,7 +182,7 @@ function Steps({ items }: { items: string[] }) {
 }
 
 export default function UserManual() {
-  const role = (getSession()?.role ?? "MEDTECH") as Role;
+  const role = (getSession()?.role ?? "MEDICAL_STAFF") as Role;
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string>("start");
 
@@ -199,7 +200,7 @@ export default function UserManual() {
 
       <div className="flex items-start gap-3 bg-[#FDF2F4] border border-[#F0D0D6] rounded-xl px-4 py-3 text-sm text-[#7C2D3E]">
         <Info className="w-4 h-4 mt-0.5 shrink-0" />
-        <span>Showing the guide for <strong>{role === "SUPER_ADMIN" ? "Super Admin" : role === "ADMIN" ? "Admin" : "MedTech"}</strong>. Sections for pages you cannot open are hidden.</span>
+        <span>Showing the guide for <strong>{role === "ADMIN" ? "Admin" : "Medical Staff"}</strong>. Sections for pages you cannot open are hidden.</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 items-start">

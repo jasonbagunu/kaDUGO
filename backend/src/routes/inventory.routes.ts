@@ -4,8 +4,8 @@ import { inventorySummary } from "../controllers/inventory.controller";
 
 const router = Router();
 
-// Admin and MedTech only. Super Admin has no access to blood stock.
-router.use(authenticate, requireRole("ADMIN", "MEDTECH"));
+// Medical Staff only. Admins have no access.
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 router.get("/summary", inventorySummary);
 
 export default router;

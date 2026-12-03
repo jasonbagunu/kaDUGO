@@ -5,7 +5,7 @@ import { PageHeader, SearchInput, Select, Table, Td, Badge } from "../components
 import type { ApiInventorySummary, ApiUnit, Paged } from "../lib/api";
 import { useApi, useDebounced } from "../lib/useApi";
 import Pagination from "../components/Pagination";
-import { formatStock, isNoStock } from "../lib/stock";
+import { formatStock, isNoStock, stockStatus } from "../lib/stock";
 
 const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
 type BT = typeof BLOOD_TYPES[number];
@@ -96,8 +96,8 @@ export default function Inventory() {
                 <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                   <div className={`h-full rounded-full transition-all ${isLow ? "bg-[#7C2D3E]" : "bg-green-600"}`} style={{ width: `${pct}%` }} />
                 </div>
-                {isLow && (
-                  <div className="text-[9px] text-[#7C2D3E] mt-1.5 font-bold uppercase tracking-wide">Low Stock</div>
+                {stockStatus(data.usable, isLow) && (
+                  <div className={`text-[9px] mt-1.5 font-bold uppercase tracking-wide ${isNoStock(data.usable) ? "inline-block bg-[#7C2D3E] text-white rounded px-1.5 py-0.5" : "text-[#7C2D3E]"}`}>{stockStatus(data.usable, isLow)}</div>
                 )}
                 <div className="mt-2 space-y-0.5">
                   {data.expiringSoon > 0 && <div className="text-[9px] text-amber-700">{data.expiringSoon} expiring soon</div>}

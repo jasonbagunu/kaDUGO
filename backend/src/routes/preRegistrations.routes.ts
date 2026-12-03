@@ -4,12 +4,12 @@ import { listPreRegistrations, registerDonorFromPreReg, updatePreRegistration } 
 
 const router = Router();
 
-router.use(authenticate, requireRole("SUPER_ADMIN", "ADMIN", "MEDTECH"));
+router.use(authenticate, requireRole("ADMIN", "MEDICAL_STAFF"));
 
 router.get("/", listPreRegistrations);
 router.patch("/:id", updatePreRegistration);
 
-// Creates/links the donor record. Super Admin does not handle donor records.
-router.post("/:id/register-donor", requireRole("ADMIN", "MEDTECH"), registerDonorFromPreReg);
+// Creates/links the donor record. Admin does not handle donor records.
+router.post("/:id/register-donor", requireRole("MEDICAL_STAFF"), registerDonorFromPreReg);
 
 export default router;

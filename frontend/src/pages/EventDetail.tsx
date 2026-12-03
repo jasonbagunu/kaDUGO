@@ -1,9 +1,10 @@
 import EventContactInfo from "../components/EventContactInfo";
 import { useState } from "react";
-import { useParams, Link } from "react-router";
-import { ArrowLeft, Calendar, MapPin, Users, Droplets, Clock, Share2, Copy, QrCode, ExternalLink, Settings2 } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router";
+import { ArrowLeft, Calendar, MapPin, Users, Droplets, Clock, Share2, Copy, QrCode, ExternalLink, Settings2, Trash2 } from "lucide-react";
 import { Badge, KPICard, Modal, Toast, FormField, SelectInput, PrimaryButton, SecondaryButton } from "../components/ui";
 import PreRegActions from "../components/PreRegActions";
+import RemoveEventModal from "../components/RemoveEventModal";
 import { useData } from "../context/DataContext";
 import { api, errorMessage, type ApiEvent, type ApiPreReg, type ApiDonation, type ApiDonor, type Paged } from "../lib/api";
 import { getSession } from "../lib/session";
@@ -14,9 +15,11 @@ type Tab = "Overview" | "Pre-Registrations" | "Donors" | "Donations" | "Blood Un
 export default function EventDetail() {
   const { id } = useParams();
   const { toast, showToast } = useData();
+  const navigate = useNavigate();
+  const [removeOpen, setRemoveOpen] = useState(false);
   const role = getSession()?.role;
-  // Super Admin schedules events and sees sign-ups, but not medical records.
-  const staff = role === "ADMIN" || role === "MEDTECH";
+  // Admins schedule events and see sign-ups, but not medical records.
+  const staff = role === "MEDICAL_STAFF";
   const tabs: Tab[] = staff
     ? ["Overview", "Pre-Registrations", "Donors", "Donations", "Blood Units", "Analytics"]
     : ["Overview", "Pre-Registrations"];
@@ -98,6 +101,19 @@ export default function EventDetail() {
         <ArrowLeft className="w-4 h-4" /> Back to Events
       </Link>
 
+      {event.archived && (
+        <div className="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-xl px-4 py-3">
+          This event was removed and is archived. Its records are kept for history. Restore it from the Donation Events page (Removed events) to use it again.
+        </div>
+      )}
+      <RemoveEventModal
+        open={removeOpen}
+        onClose={() => setRemoveOpen(false)}
+        events={[event]}
+        eventId={event.id}
+        onRemoved={(r) => { showToast(r.result === "archived" ? `"${r.name}" was archived. Its records were kept.` : `"${r.name}" was deleted.`); navigate("/events"); }}
+      />
+
       {/* Header */}
       <div className="bg-white rounded-xl border border-[#E8E5E2] shadow-sm p-6">
         <div className="flex items-start justify-between flex-wrap gap-4">
@@ -125,6 +141,11 @@ export default function EventDetail() {
             <button onClick={openManage} className="flex items-center gap-1.5 text-sm text-[#6B7280] border border-[#E8E5E2] hover:bg-gray-50 rounded-lg px-3 py-2 font-medium transition-colors cursor-pointer">
               <Settings2 className="w-3.5 h-3.5" /> Manage Event
             </button>
+            {!event.archived && (
+              <button onClick={() => setRemoveOpen(true)} className="flex items-center gap-1.5 text-sm text-red-600 border border-red-200 hover:bg-red-50 rounded-lg px-3 py-2 font-medium transition-colors cursor-pointer">
+                <Trash2 className="w-3.5 h-3.5" /> Remove Event
+              </button>
+            )}
             {linkLive && (
               <Link to={`/register/${event.publicToken}`} className="flex items-center gap-1.5 text-sm text-[#7C2D3E] border border-[#7C2D3E]/30 bg-[#FDF2F4] hover:bg-[#F9E5E9] rounded-lg px-3 py-2 font-medium transition-colors">
                 <ExternalLink className="w-3.5 h-3.5" /> Preview Page

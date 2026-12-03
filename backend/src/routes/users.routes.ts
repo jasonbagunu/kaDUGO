@@ -4,9 +4,9 @@ import { checkAvailability, createUser, listUsers, setUserStatus, updateUser } f
 
 const router = Router();
 
-// Super Admin and Admin only. The controller further limits WHICH accounts
-// each of them may see and change (Admin: MedTech only).
-router.use(authenticate, requireRole("SUPER_ADMIN", "ADMIN"));
+// Admin only. The controller further limits WHICH accounts
+// each of them may see and change (never their own).
+router.use(authenticate, requireRole("ADMIN"));
 
 router.get("/", listUsers);
 router.get("/availability", checkAvailability);

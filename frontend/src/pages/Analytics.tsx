@@ -43,7 +43,7 @@ export default function Analytics() {
   const buildReportData = (): AnalyticsReportData => ({
     dateRangeLabel: DATE_RANGE_LABELS[dateRange] ?? "All Time",
     donationTrends: filteredDonationTrends,
-    inventoryByType: inventoryChartData.map((d) => ({ type: d.type, units: d.units })),
+    inventoryByType: inventoryChartData.map((d) => ({ type: d.type, units: d.units, status: d.status })),
     testingOutcomes: testingOutcomeData.map((d) => ({ name: d.name, value: d.value })),
     eventPerformance: eventPerf,
     unitStatus: unitStatusData.map((d) => ({ name: d.name, value: d.value })),

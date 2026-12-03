@@ -5,9 +5,9 @@ import { createDonor, deleteDonor, getDonor, getDonorSensitive, listDonors, upda
 
 const router = Router();
 
-// Donor records belong to the blood-center staff (Admin and MedTech).
-// Super Admin is system administration only and has no access here.
-router.use(authenticate, requireRole("ADMIN", "MEDTECH"));
+// Donor records belong to the blood-center staff (Medical Staff).
+// Admins are system administration only and have no access here.
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 
 router.get("/", listDonors);
 router.post("/", createDonor);
@@ -15,6 +15,6 @@ router.get("/:id", getDonor);
 // Protected details: needs the password confirmation (X-Reveal-Token) as well as a login.
 router.get("/:id/sensitive", requireReveal, getDonorSensitive);
 router.patch("/:id", updateDonor);
-router.delete("/:id", requireRole("ADMIN"), deleteDonor);
+router.delete("/:id", requireRole("MEDICAL_STAFF"), deleteDonor);
 
 export default router;

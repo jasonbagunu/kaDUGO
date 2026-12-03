@@ -7,9 +7,8 @@ import { api, ApiAuditLog, errorMessage } from "../lib/api";
 const PAGE_SIZE = 25;
 
 const roleColors: Record<string, string> = {
-  SUPER_ADMIN: "bg-[#FDF2F4] text-[#7C2D3E] border border-[#F0D0D6]",
-  ADMIN: "bg-blue-50 text-blue-700 border border-blue-200",
-  MEDTECH: "bg-purple-50 text-purple-700 border border-purple-200",
+  ADMIN: "bg-[#FDF2F4] text-[#7C2D3E] border border-[#F0D0D6]",
+  MEDICAL_STAFF: "bg-purple-50 text-purple-700 border border-purple-200",
 };
 
 interface AuditResponse {

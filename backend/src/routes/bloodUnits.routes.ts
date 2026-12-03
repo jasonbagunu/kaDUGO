@@ -7,8 +7,8 @@ import {
 const router = Router();
 
 // Blood units, testing and traceability belong to the blood-center staff
-// (Admin and MedTech). Super Admin has no access.
-router.use(authenticate, requireRole("ADMIN", "MEDTECH"));
+// (Medical Staff). Admins have no access.
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 
 // There is deliberately no "create unit" or "delete unit" route: a unit is
 // created automatically when a donation is recorded, and is never deleted, so

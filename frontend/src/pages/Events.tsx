@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Plus, Calendar, MapPin, Users, Droplets, ChevronRight } from "lucide-react";
+import { Plus, Calendar, MapPin, Users, Droplets, ChevronRight, Trash2, RotateCcw } from "lucide-react";
 import { Badge, PageHeader, PrimaryButton, SearchInput, Select, Toast } from "../components/ui";
 import EventFormModal from "../components/EventFormModal";
+import RemoveEventModal, { type RemoveResult } from "../components/RemoveEventModal";
 import Pagination from "../components/Pagination";
 import { useData } from "../context/DataContext";
 import { useApi, useDebounced } from "../lib/useApi";
-import type { ApiEvent } from "../lib/api";
+import { api, errorMessage, type ApiEvent } from "../lib/api";
 
 const statusOpts = [
   { label: "All Status", value: "" },
@@ -18,7 +19,7 @@ const statusOpts = [
 
 interface EventsPage {
   events: ApiEvent[]; total: number; page: number; pageSize: number;
-  statusCounts: Record<string, number>;
+  statusCounts: Record<string, number>; archivedCount: number;
 }
 
 export default function Events() {
@@ -26,19 +27,33 @@ export default function Events() {
   const { toast, showToast } = useData();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [view, setView] = useState<"active" | "removed">("active");
+  const [removeTarget, setRemoveTarget] = useState<ApiEvent | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const q = useDebounced(search.trim(), 300);
-  useEffect(() => { setPage(1); }, [q, status, pageSize]);
+  useEffect(() => { setPage(1); }, [q, status, pageSize, view]);
 
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   if (q) params.set("search", q);
   if (status) params.set("status", status);
+  if (view === "removed") params.set("archived", "only");
   const { data, loading, error, reload } = useApi<EventsPage>(`/events?${params.toString()}`);
   const filtered = data?.events ?? [];
   const total = data?.total ?? 0;
   const counts = data?.statusCounts ?? {};
   const allEvents = Object.values(counts).reduce((a, b) => a + b, 0);
+  const archivedCount = data?.archivedCount ?? 0;
+
+  const restore = async (event: ApiEvent) => {
+    try {
+      await api(`/events/${event.id}/restore`, { method: "POST" });
+      void reload();
+      showToast(`"${event.name}" was restored. Registration stays closed until you reopen it.`);
+    } catch (e) {
+      showToast(errorMessage(e), "error");
+    }
+  };
 
   // The old /events/create address opens the pop-up (?create=1) so existing links still work.
   const [createOpen, setCreateOpen] = useState(searchParams.get("create") === "1");
@@ -70,6 +85,17 @@ export default function Events() {
         }}
       />
 
+      <RemoveEventModal
+        open={removeTarget !== null}
+        onClose={() => setRemoveTarget(null)}
+        events={filtered}
+        eventId={removeTarget?.id}
+        onRemoved={(r: RemoveResult) => {
+          void reload();
+          showToast(r.result === "archived" ? `"${r.name}" was archived. Its records were kept.` : `"${r.name}" was deleted.`);
+        }}
+      />
+
       {/* Summary (counted over every event, not just this page) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {(["Upcoming", "Ongoing", "Completed", "Cancelled"] as const).map((s) => {
@@ -93,6 +119,10 @@ export default function Events() {
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <SearchInput value={search} onChange={setSearch} placeholder="Search event name, location..." />
         <Select value={status} onChange={setStatus} options={statusOpts} />
+        <Select value={view} onChange={(v) => setView(v as "active" | "removed")} options={[
+          { label: "Active events", value: "active" },
+          { label: `Removed events (${archivedCount})`, value: "removed" },
+        ]} />
         <span className="text-xs text-[#6B7280] ml-auto">{total} events</span>
       </div>
 
@@ -105,8 +135,8 @@ export default function Events() {
       )}
       {data && filtered.length === 0 && (
         <div className="py-16 text-center text-[#6B7280]">
-          <p className="font-medium">{allEvents === 0 ? "No events yet" : "No events match your filters"}</p>
-          {allEvents === 0 && <p className="text-xs mt-1">Click Create Event to schedule your first donation drive.</p>}
+          <p className="font-medium">{view === "removed" ? "No removed events" : allEvents === 0 ? "No events yet" : "No events match your filters"}</p>
+          {allEvents === 0 && view === "active" && <p className="text-xs mt-1">Click Create Event to schedule your first donation drive.</p>}
         </div>
       )}
 
@@ -124,6 +154,7 @@ export default function Events() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <Badge status={event.status} />
+                      {event.archived && <span className="text-[10px] bg-gray-100 text-gray-600 border border-gray-200 rounded-full px-2 py-0.5 font-medium">Archived</span>}
                       {event.registrationOpen && (
                         <span className="text-[10px] bg-[#FDF2F4] text-[#7C2D3E] border border-[#F0D0D6] rounded-full px-2 py-0.5 font-medium">Registration Open</span>
                       )}
@@ -141,9 +172,20 @@ export default function Events() {
                     </div>
                   </div>
 
-                  <Link to={`/events/${event.id}`} className="flex items-center gap-1.5 text-sm text-[#7C2D3E] hover:text-[#6B2535] font-medium whitespace-nowrap">
-                    View Details <ChevronRight className="w-4 h-4" />
-                  </Link>
+                  <div className="flex items-center gap-3">
+                    {event.archived ? (
+                      <button onClick={() => void restore(event)} className="flex items-center gap-1.5 text-xs border border-[#E8E5E2] hover:bg-gray-50 text-[#6B7280] rounded-lg px-2.5 py-1.5 font-medium cursor-pointer">
+                        <RotateCcw className="w-3.5 h-3.5" /> Restore
+                      </button>
+                    ) : (
+                      <button onClick={() => setRemoveTarget(event)} className="flex items-center gap-1.5 text-xs border border-red-200 text-red-600 hover:bg-red-50 rounded-lg px-2.5 py-1.5 font-medium cursor-pointer" title="Remove this event">
+                        <Trash2 className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    )}
+                    <Link to={`/events/${event.id}`} className="flex items-center gap-1.5 text-sm text-[#7C2D3E] hover:text-[#6B2535] font-medium whitespace-nowrap">
+                      View Details <ChevronRight className="w-4 h-4" />
+                    </Link>
+                  </div>
                 </div>
 
                 {/* Stats row */}

@@ -13,7 +13,7 @@ const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 export default function PreRegActions({ preReg, onChanged }: { preReg: ApiPreReg; onChanged: () => void | Promise<void> }) {
   const { showToast } = useData();
   const role = getSession()?.role;
-  const canRecord = role === "ADMIN" || role === "MEDTECH";
+  const canRecord = role === "MEDICAL_STAFF";
 
   const [statusOpen, setStatusOpen] = useState(false);
   const [attendance, setAttendance] = useState<string>(preReg.attendance);

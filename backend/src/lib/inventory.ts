@@ -64,6 +64,8 @@ export async function getInventorySummary() {
       ...c,
       lowStockThreshold: LOW_STOCK_THRESHOLD[bt],
       isLowStock: c.usable < LOW_STOCK_THRESHOLD[bt],
+      // Zero usable units. Shown as "No Stock"; "Low Stock" is kept for types that still have some units.
+      isNoStock: c.usable === 0,
     };
   });
 

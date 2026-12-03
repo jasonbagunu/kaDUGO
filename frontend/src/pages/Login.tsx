@@ -215,8 +215,8 @@ export default function Login() {
             Passwords are reset by your administrator. They can set a new one for you from the Users page.
           </p>
           <ul className="text-sm text-[#1C1C2E] space-y-2">
-            <li className="flex gap-2"><span className="w-1.5 h-1.5 mt-2 rounded-full bg-[#7C2D3E] flex-shrink-0" /><span><strong>MedTech</strong> accounts: ask your Admin.</span></li>
-            <li className="flex gap-2"><span className="w-1.5 h-1.5 mt-2 rounded-full bg-[#7C2D3E] flex-shrink-0" /><span><strong>Admin</strong> accounts: ask the Super Admin.</span></li>
+            <li className="flex gap-2"><span className="w-1.5 h-1.5 mt-2 rounded-full bg-[#7C2D3E] flex-shrink-0" /><span><strong>Medical Staff</strong> accounts: ask your Admin.</span></li>
+            <li className="flex gap-2"><span className="w-1.5 h-1.5 mt-2 rounded-full bg-[#7C2D3E] flex-shrink-0" /><span><strong>Admin</strong> accounts: ask another Admin.</span></li>
           </ul>
           <p className="text-xs text-[#9CA3AF]">After signing in with the new password, you can change it yourself in Settings.</p>
           <SecondaryButton onClick={() => setForgotOpen(false)} className="w-full justify-center">Close</SecondaryButton>

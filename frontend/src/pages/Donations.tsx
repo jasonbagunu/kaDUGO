@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Plus, ExternalLink, PackageCheck } from "lucide-react";
+import { Plus, ExternalLink, PackageCheck, FlaskConical, CalendarX } from "lucide-react";
 import {
   Badge, PageHeader, PrimaryButton, SecondaryButton, SearchInput, Select, Table, Td,
   Modal, Toast, FormField, TextInput, SelectInput,
@@ -9,6 +9,7 @@ import { useData } from "../context/DataContext";
 import { api, errorMessage, type ApiDonation, type ApiDonor, type ApiEvent, type Paged } from "../lib/api";
 import { useApi, useDebounced } from "../lib/useApi";
 import Pagination from "../components/Pagination";
+import RemoveEventModal, { type RemoveResult } from "../components/RemoveEventModal";
 
 const STATUS_OPTS = [
   { label: "All Status", value: "" },
@@ -65,6 +66,7 @@ export default function Donations() {
   const list = useApi<Paged<ApiDonation>>(`/donations?${params.toString()}`);
   const donorsQ = useApi<Paged<ApiDonor>>("/donors?pageSize=500");
   const eventsQ = useApi<{ events: ApiEvent[] }>("/events");
+  const [removeEventOpen, setRemoveEventOpen] = useState(false);
   const donations = list.data?.items ?? [];
   const donors = donorsQ.data?.items ?? [];
   const events = eventsQ.data?.events ?? [];
@@ -179,10 +181,27 @@ export default function Donations() {
         title="Donations"
         subtitle={`${list.data?.total ?? 0} donation records — each completed donation is linked to a unique blood unit`}
         actions={
-          <PrimaryButton onClick={openNew}>
-            <Plus className="w-4 h-4" /> Add Donation Record
-          </PrimaryButton>
+          <div className="flex items-center gap-2">
+            <SecondaryButton onClick={() => setRemoveEventOpen(true)}>
+              <CalendarX className="w-4 h-4" /> Remove Event
+            </SecondaryButton>
+            <PrimaryButton onClick={openNew}>
+              <Plus className="w-4 h-4" /> Add Donation Record
+            </PrimaryButton>
+          </div>
         }
+      />
+      <RemoveEventModal
+        open={removeEventOpen}
+        onClose={() => setRemoveEventOpen(false)}
+        events={events}
+        onRemoved={(r: RemoveResult) => {
+          void eventsQ.reload();
+          void list.reload();
+          showToast(r.result === "archived"
+            ? `"${r.name}" was archived. Its donation records were kept.`
+            : `"${r.name}" was deleted.`);
+        }}
       />
 
       <div className="bg-white rounded-xl border border-[#E8E5E2] shadow-sm">
@@ -232,6 +251,15 @@ export default function Donations() {
                     <Link to={`/donations/${d.id}`} className="p-1.5 rounded-lg hover:bg-[#FDF2F4] text-[#6B7280] hover:text-[#7C2D3E] transition-colors inline-flex" title="View Donation Detail">
                       <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
+                    {unit && (
+                      <Link
+                        to={`/testing?unit=${encodeURIComponent(unit.id)}`}
+                        className="flex items-center gap-1 text-xs border border-[#E8E5E2] text-[#4B5563] hover:bg-[#F9F8F7] hover:text-[#7C2D3E] rounded-lg px-2 py-1 font-medium whitespace-nowrap"
+                        title={unit.testingStatus === "Pending" || unit.testingStatus === "For Confirmation" ? "Enter the blood test result for this unit" : "View the saved blood test result"}
+                      >
+                        <FlaskConical className="w-3.5 h-3.5" /> Blood Testing
+                      </Link>
+                    )}
                     {unit && (unit.status === "Usable" || unit.status === "Not Usable" || unit.status === "Expired") && (
                       <button
                         onClick={() => openIssue(d)}

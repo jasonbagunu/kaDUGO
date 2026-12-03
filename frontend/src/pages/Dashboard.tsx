@@ -4,7 +4,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { Badge, KPICard } from "../components/ui";
 import { getSession } from "../lib/session";
 import { useApi } from "../lib/useApi";
-import { formatStock, isNoStock } from "../lib/stock";
+import { formatStock, isNoStock, stockStatus } from "../lib/stock";
 import type { ApiDashboard, ApiUnit, Paged } from "../lib/api";
 
 const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
@@ -23,7 +23,7 @@ const CHART_COLORS = { primary: "#7C2D3E", secondary: "#C9363A", muted: "#E8D0D4
 
 export default function Dashboard() {
   const session = getSession();
-  const isSuper = session?.role === "SUPER_ADMIN";
+  const isSuper = session?.role === "ADMIN";
   const dash = useApi<ApiDashboard>("/dashboard");
   const recent = useApi<Paged<ApiUnit>>(isSuper ? null : "/blood-units?pageSize=6&sort=recent");
   const d = dash.data;
@@ -63,7 +63,7 @@ export default function Dashboard() {
   }
   if (!d) return <div className="space-y-6">{header}<div className="py-16 text-center text-sm text-[#6B7280]">Loading dashboard...</div></div>;
 
-  // Super Admin: system figures only, no donor or blood data.
+  // Admin: system figures only, no donor or blood data.
   if (isSuper || !k || !inv) {
     const sys = d.system;
     return (
@@ -71,13 +71,13 @@ export default function Dashboard() {
         {header}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KPICard title="System Users" value={sys?.totalUsers ?? 0} icon={<Users className="w-5 h-5 text-[#7C2D3E]" />} iconBg="bg-[#FDF2F4]" sub={`${sys?.activeUsers ?? 0} active · ${sys?.inactiveUsers ?? 0} inactive`} />
-          <KPICard title="Admin Accounts" value={sys?.admins ?? 0} icon={<Users className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" sub="RBC Head / administrators" />
-          <KPICard title="MedTech Accounts" value={sys?.medTechs ?? 0} icon={<Users className="w-5 h-5 text-purple-700" />} iconBg="bg-purple-50" sub="Laboratory personnel" />
+          <KPICard title="Admin Accounts" value={sys?.admins ?? 0} icon={<Users className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" sub="System administrators" />
+          <KPICard title="Medical Staff Accounts" value={sys?.medicalStaff ?? 0} icon={<Users className="w-5 h-5 text-purple-700" />} iconBg="bg-purple-50" sub="Blood-bank personnel" />
           <KPICard title="Upcoming Events" value={d.upcomingEvents.count} icon={<Calendar className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" sub={`Next: ${d.upcomingEvents.nextDate ?? "—"}`} subColor="text-blue-700" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { to: "/users", label: "Manage Users", desc: "Create and deactivate Admin and MedTech accounts" },
+            { to: "/users", label: "Manage Users", desc: "Create and deactivate Admin and Medical Staff accounts" },
             { to: "/audit-logs", label: "Audit Logs", desc: "Review system activity" },
             { to: "/settings", label: "Settings & Backup", desc: "System settings and data export" },
           ].map((c) => (
@@ -136,7 +136,9 @@ export default function Dashboard() {
                 <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                   <div className={`h-full rounded-full ${isLow ? "bg-[#7C2D3E]" : "bg-green-600"}`} style={{ width: `${pct}%` }} />
                 </div>
-                {isLow && <div className="text-[9px] text-[#7C2D3E] mt-1.5 font-medium">LOW STOCK</div>}
+                {stockStatus(data.usable, isLow) && (
+                  <div className={`text-[9px] mt-1.5 font-medium uppercase ${isNoStock(data.usable) ? "inline-block bg-[#7C2D3E] text-white rounded px-1.5 py-0.5 font-bold" : "text-[#7C2D3E]"}`}>{stockStatus(data.usable, isLow)}</div>
+                )}
                 {data.expiringSoon > 0 && <div className="text-[9px] text-amber-700 mt-0.5">{data.expiringSoon} expiring</div>}
               </div>
             );

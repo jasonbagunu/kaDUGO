@@ -5,7 +5,7 @@ import ExcelJS from "exceljs";
 export interface AnalyticsReportData {
   dateRangeLabel: string;
   donationTrends: { month: string; donations: number; units: number }[];
-  inventoryByType: { type: string; units: number }[];
+  inventoryByType: { type: string; units: number; status?: string }[];
   testingOutcomes: { name: string; value: number }[];
   eventPerformance: { name: string; preRegistered: number; donations: number; units: number }[];
   unitStatus: { name: string; value: number }[];
@@ -102,7 +102,7 @@ const sections = (d: AnalyticsReportData) => {
   const sum = (rows: { value: number }[]) => rows.reduce((s, r) => s + r.value, 0);
   return {
     trends: { head: ["Month", "Donations", "Blood Units"], body: d.donationTrends.map((r) => [r.month, r.donations, r.units] as Row), foot: ["Total", d.donationTrends.reduce((s, r) => s + r.donations, 0), d.donationTrends.reduce((s, r) => s + r.units, 0)] as Row },
-    inventory: { head: ["Blood Type", "Usable Units"], body: d.inventoryByType.map((r) => [r.type, r.units] as Row) },
+    inventory: { head: ["Blood Type", "Usable Units", "Status"], body: d.inventoryByType.map((r) => [r.type, r.units, r.status ?? (r.units === 0 ? "No Stock" : "In Stock")] as Row) },
     testing: { head: ["Outcome", "Count"], body: d.testingOutcomes.map((r) => [r.name, r.value] as Row), foot: ["Total", sum(d.testingOutcomes)] as Row },
     events: { head: ["Event", "Pre-Registered", "Donations", "Blood Units"], body: d.eventPerformance.map((r) => [r.name, r.preRegistered, r.donations, r.units] as Row) },
     status: { head: ["Status", "Units"], body: d.unitStatus.map((r) => [r.name, r.value] as Row), foot: ["Total", sum(d.unitStatus)] as Row },
@@ -133,7 +133,7 @@ export function generateReportPDF(data: AnalyticsReportData) {
     `${num(totalDonations)} donations were recorded over the reporting period, yielding ${num(totalUnits)} blood units.`,
     `${num(totalPreReg)} donors pre-registered across the events in this period.`,
     `${usableRate}% of collected units are currently classified as usable.`,
-    noStock.length ? `No Blood (zero usable stock): ${noStock.join(", ")}.` : "All blood types currently have usable stock.",
+    noStock.length ? `No Stock (zero usable units): ${noStock.join(", ")}.` : "All blood types currently have usable stock.",
   ];
   for (const line of highlights) {
     const wrapped = doc.splitTextToSize(line, w - MARGIN * 2 - 6);
@@ -183,13 +183,13 @@ export async function exportDataExcel(data: AnalyticsReportData) {
     headerFooter: { oddFooter: "&LkaDUGO Analytics Report&RPage &P of &N" },
     views: [{ showGridLines: false }],
   });
-  // A-D: wide table | E: gap | F-G | H: gap | I-J
-  const widths = [30, 14, 14, 14, 3, 20, 16, 3, 22, 14];
+  // A-D: wide table | E: gap | F-H | I: gap | J-K
+  const widths = [30, 14, 14, 14, 3, 16, 14, 14, 3, 22, 14];
   widths.forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
 
   const BR = "FF7C2D3E", BORDER = { style: "thin" as const, color: { argb: "FFE8E5E2" } };
   const box = { top: BORDER, bottom: BORDER, left: BORDER, right: BORDER };
-  const LAST = 10;
+  const LAST = 11;
 
   // Title block
   ws.mergeCells(1, 1, 1, LAST);
@@ -270,7 +270,7 @@ export async function exportDataExcel(data: AnalyticsReportData) {
   const e1 = Math.max(
     table(b1, 1, "Donation Trends", s.trends.head, s.trends.body, { foot: s.trends.foot }),
     table(b1, 6, "Inventory by Blood Type", s.inventory.head, s.inventory.body, { stockCol: 1 }),
-    table(b1, 9, "Blood Unit Status", s.status.head, s.status.body, { foot: s.status.foot }),
+    table(b1, 10, "Blood Unit Status", s.status.head, s.status.body, { foot: s.status.foot }),
   );
   // Band 2: events | testing + usability stacked
   const b2 = e1 + 1;
@@ -278,9 +278,9 @@ export async function exportDataExcel(data: AnalyticsReportData) {
   const e2 = Math.max(
     table(b2, 1, "Event Performance", s.events.head, s.events.body),
     testEnd,
-    table(b2, 9, "Usability Rates", s.usability.head, s.usability.body, { percent: true }),
+    table(b2, 10, "Usability Rates", s.usability.head, s.usability.body, { percent: true }),
   );
-  ws.pageSetup.printArea = `A1:J${e2}`;
+  ws.pageSetup.printArea = `A1:K${e2}`;
   ws.views = [{ showGridLines: false, state: "frozen", ySplit: 3 }];
 
   const buffer = await wb.xlsx.writeBuffer();

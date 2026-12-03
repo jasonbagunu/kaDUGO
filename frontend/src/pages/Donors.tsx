@@ -42,7 +42,7 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-
 
 export default function Donors() {
   const { toast, showToast } = useData();
-  const canDelete = getSession()?.role === "ADMIN"; // the server also enforces this
+  const canDelete = getSession()?.role === "MEDICAL_STAFF"; // the server also enforces this
 
   const [search, setSearch] = useState("");
   const [bloodTypeFilter, setBloodTypeFilter] = useState("");

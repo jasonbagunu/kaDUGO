@@ -59,6 +59,8 @@ const updateSchema = z.object(eventFields).partial();
 const listQuerySchema = z.object({
   status: eventStatusInput.optional(),
   search: z.string().trim().optional(),
+  // Removed (archived) events are hidden unless asked for: "only" = just those, "all" = both.
+  archived: z.enum(["only", "all"]).optional(),
   // Pages are optional: dropdowns elsewhere ask for the whole list.
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(500).default(500),
@@ -145,6 +147,8 @@ function serializeEvent(e: DonationEvent, counts: EventCounts) {
     // Used to build the public registration link: /register/<publicToken>
     publicToken: e.publicToken,
     createdAt: e.createdAt,
+    archived: e.archivedAt !== null,
+    archivedAt: e.archivedAt,
     ...counts,
   };
 }
@@ -152,9 +156,10 @@ function serializeEvent(e: DonationEvent, counts: EventCounts) {
 // ───────────── handlers (all three roles) ─────────────
 
 export const listEvents = asyncHandler(async (req, res) => {
-  const { status, search, page, pageSize } = listQuerySchema.parse(req.query);
+  const { status, search, archived, page, pageSize } = listQuerySchema.parse(req.query);
 
   const where: Prisma.DonationEventWhereInput = {
+    ...(archived === "only" ? { archivedAt: { not: null } } : archived === "all" ? {} : { archivedAt: null }),
     ...(status ? { status } : {}),
     ...(search
       ? {
@@ -170,12 +175,13 @@ export const listEvents = asyncHandler(async (req, res) => {
   const [events, total, byStatus] = await Promise.all([
     prisma.donationEvent.findMany({ where, orderBy: { date: "desc" }, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.donationEvent.count({ where }),
-    prisma.donationEvent.groupBy({ by: ["status"], _count: { _all: true } }), // whole list, for the summary tiles
+    prisma.donationEvent.groupBy({ by: ["status"], where: { archivedAt: null }, _count: { _all: true } }), // active events, for the summary tiles
   ]);
   const counts = await countsFor(events.map((e) => e.id));
   const statusCounts: Record<string, number> = { Upcoming: 0, Ongoing: 0, Completed: 0, Cancelled: 0 };
   for (const row of byStatus) statusCounts[EVENT_STATUS_LABEL[row.status]] = row._count._all;
-  res.json({ events: events.map((e) => serializeEvent(e, counts.get(e.id)!)), total, page, pageSize, statusCounts });
+  const archivedCount = await prisma.donationEvent.count({ where: { archivedAt: { not: null } } });
+  res.json({ events: events.map((e) => serializeEvent(e, counts.get(e.id)!)), total, page, pageSize, statusCounts, archivedCount });
 });
 
 export const getEvent = asyncHandler(async (req, res) => {
@@ -232,6 +238,7 @@ export const updateEvent = asyncHandler(async (req, res) => {
   const data = updateSchema.parse(req.body);
   const existing = await prisma.donationEvent.findUnique({ where: { id: String(req.params.id) } });
   if (!existing) throw new AppError(404, "Event not found.");
+  if (existing.archivedAt) throw new AppError(409, "This event was removed. Restore it before editing.");
 
   // The time check needs the final values, so mix new and existing ones.
   const startTime = data.startTime ?? existing.startTime;
@@ -270,6 +277,71 @@ export const updateEvent = asyncHandler(async (req, res) => {
     return updated;
   });
 
+  const counts = await countsFor([event.id]);
+  res.json({ event: serializeEvent(event, counts.get(event.id)!) });
+});
+
+// Removing an event never loses history:
+//   - no donations and no pre-registrations -> the event is deleted for good
+//   - otherwise                              -> it is archived (hidden from active lists,
+//                                               registration closed, records kept)
+export const removeEvent = asyncHandler(async (req, res) => {
+  const actor = req.user!;
+  const existing = await prisma.donationEvent.findUnique({ where: { id: String(req.params.id) } });
+  if (!existing) throw new AppError(404, "Event not found.");
+  if (existing.archivedAt) throw new AppError(409, "This event was already removed.");
+
+  const [donations, preRegistrations] = await Promise.all([
+    prisma.donation.count({ where: { eventId: existing.id } }),
+    prisma.preRegistration.count({ where: { eventId: existing.id } }),
+  ]);
+
+  if (donations === 0 && preRegistrations === 0) {
+    await prisma.$transaction(async (tx) => {
+      await tx.donationEvent.delete({ where: { id: existing.id } });
+      await logAudit(tx, {
+        userId: actor.id,
+        userName: actor.name,
+        userRole: actor.role,
+        action: "Event Deleted",
+        details: `Deleted donation event "${existing.name}" (${existing.id}) - it had no records`,
+        ipAddress: req.ip,
+      });
+    });
+    return res.json({ result: "deleted", id: existing.id, donations, preRegistrations });
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.donationEvent.update({ where: { id: existing.id }, data: { archivedAt: new Date(), registrationOpen: false } });
+    await logAudit(tx, {
+      userId: actor.id,
+      userName: actor.name,
+      userRole: actor.role,
+      action: "Event Archived",
+      details: `Removed donation event "${existing.name}" (${existing.id}); kept as archived because it has ${donations} donation record(s) and ${preRegistrations} pre-registration(s)`,
+      ipAddress: req.ip,
+    });
+  });
+  res.json({ result: "archived", id: existing.id, donations, preRegistrations });
+});
+
+export const restoreEvent = asyncHandler(async (req, res) => {
+  const actor = req.user!;
+  const existing = await prisma.donationEvent.findUnique({ where: { id: String(req.params.id) } });
+  if (!existing) throw new AppError(404, "Event not found.");
+  if (!existing.archivedAt) throw new AppError(409, "This event is not removed.");
+  const event = await prisma.$transaction(async (tx) => {
+    const restored = await tx.donationEvent.update({ where: { id: existing.id }, data: { archivedAt: null } });
+    await logAudit(tx, {
+      userId: actor.id,
+      userName: actor.name,
+      userRole: actor.role,
+      action: "Event Restored",
+      details: `Restored donation event "${existing.name}" (${existing.id}). Registration stays closed until it is reopened.`,
+      ipAddress: req.ip,
+    });
+    return restored;
+  });
   const counts = await countsFor([event.id]);
   res.json({ event: serializeEvent(event, counts.get(event.id)!) });
 });

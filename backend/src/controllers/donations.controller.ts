@@ -83,7 +83,7 @@ function serializeDonation(d: DonationFull) {
   };
 }
 
-// ───────────── handlers (Admin and MedTech) ─────────────
+// ───────────── handlers (Medical Staff) ─────────────
 
 export const listDonations = asyncHandler(async (req, res) => {
   const { donorId, eventId, status, testingStatus, search, page, pageSize } = listQuerySchema.parse(req.query);
@@ -188,6 +188,7 @@ export const createDonation = asyncHandler(async (req, res) => {
     const event = await prisma.donationEvent.findUnique({ where: { id: eventId } });
     if (!event) throw new AppError(404, "Event not found.");
     if (event.status === "CANCELLED") throw new AppError(409, "This event was cancelled.");
+    if (event.archivedAt) throw new AppError(409, "This event was removed. Restore it before recording new donations against it.");
 
     // One donation record per donor per event (also enforced by the database).
     const existing = await prisma.donation.findFirst({ where: { donorId: donor.id, eventId }, select: { id: true } });

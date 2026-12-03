@@ -23,6 +23,8 @@ export function getSession(): Session | null {
     const s = JSON.parse(raw) as Partial<Session>;
     // A session saved by an older version has no token: treat it as signed out.
     if (!s.token || !s.userId || !s.role) return null;
+    // Roles were renamed (Super Admin/Admin/MedTech -> Admin/Medical Staff): an old session must sign in again.
+    if (s.role !== "ADMIN" && s.role !== "MEDICAL_STAFF") return null;
     return s as Session;
   } catch {
     return null;

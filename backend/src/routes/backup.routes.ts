@@ -4,7 +4,7 @@ import { exportBackup } from "../controllers/backup.controller";
 
 const router = Router();
 
-// Super Admin only: backup is a system-administration function.
-router.get("/export", authenticate, requireRole("SUPER_ADMIN"), exportBackup);
+// Admin only: backup is a system-administration function.
+router.get("/export", authenticate, requireRole("ADMIN"), exportBackup);
 
 export default router;

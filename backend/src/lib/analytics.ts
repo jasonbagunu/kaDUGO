@@ -90,8 +90,8 @@ export async function getOverview(range: Range) {
     prisma.donor.count(),
     completedDonationsBetween(monthStart, today),
     completedDonationsBetween(prevMonthStart, prevMonthSameDay),
-    prisma.donationEvent.count({ where: { status: "UPCOMING" } }),
-    prisma.donationEvent.findFirst({ where: { status: "UPCOMING", date: { gte: today } }, orderBy: { date: "asc" } }),
+    prisma.donationEvent.count({ where: { status: "UPCOMING", archivedAt: null } }),
+    prisma.donationEvent.findFirst({ where: { status: "UPCOMING", archivedAt: null, date: { gte: today } }, orderBy: { date: "asc" } }),
     prisma.bloodUnit.count({ where: { status: "EXPIRED", expirationDate: { gte: monthStart, lte: today } } }),
     prisma.bloodUnit.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.bloodUnit.groupBy({ by: ["testingStatus"], where: { collectionDate: { gte: start, lte: today } }, _count: { _all: true } }),
@@ -167,7 +167,11 @@ export async function getOverview(range: Range) {
     unitStatus,
     usabilityRates,
     testingOutcomes,
-    inventoryByBloodType: inventory.byBloodType.map((b) => ({ type: b.bloodType, units: b.usable })),
+    inventoryByBloodType: inventory.byBloodType.map((b) => ({
+      type: b.bloodType,
+      units: b.usable,
+      status: b.usable === 0 ? "No Stock" : b.isLowStock ? "Low Stock" : "In Stock",
+    })),
     eventPerformance,
   };
 }

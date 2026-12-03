@@ -16,21 +16,18 @@ import { api, ApiUser, errorMessage } from "../lib/api";
 interface UsersPage { users: ApiUser[]; total: number; page: number; pageSize: number; activeCount: number; inactiveCount: number }
 
 const roleColors: Record<Role, string> = {
-  SUPER_ADMIN: "bg-[#FDF2F4] text-[#7C2D3E] border border-[#F0D0D6]",
-  ADMIN: "bg-blue-50 text-blue-700 border border-blue-200",
-  MEDTECH: "bg-purple-50 text-purple-700 border border-purple-200",
+  ADMIN: "bg-[#FDF2F4] text-[#7C2D3E] border border-[#F0D0D6]",
+  MEDICAL_STAFF: "bg-purple-50 text-purple-700 border border-purple-200",
 };
 
 const roleAccess: Record<Role, string[]> = {
-  SUPER_ADMIN: ["Manage Admin & MedTech accounts", "System settings", "Backup & restore data", "Audit logs"],
-  ADMIN: ["Donor & donation records", "Blood unit traceability", "Testing & screening", "Inventory", "Reports & analytics", "Manage MedTech accounts"],
-  MEDTECH: ["Donor & donation records", "Blood unit traceability", "Testing & screening", "Inventory", "Reports & analytics"],
+  ADMIN: ["Manage Admin & Medical Staff accounts", "System settings", "Back up data", "Audit logs", "Donation events overview"],
+  MEDICAL_STAFF: ["Donor & donation records", "Blood unit traceability", "Testing & screening", "Inventory", "Reports & analytics"],
 };
 
 const ALL_ROLE_OPTS: { label: string; value: Role }[] = [
-  { label: "Super Admin", value: "SUPER_ADMIN" },
   { label: "Admin", value: "ADMIN" },
-  { label: "MedTech", value: "MEDTECH" },
+  { label: "Medical Staff", value: "MEDICAL_STAFF" },
 ];
 
 type UserForm = { name: string; username: string; email: string; password: string; confirmPassword: string; role: Role | "" };
@@ -41,11 +38,11 @@ const formatLastLogin = (iso: string | null) =>
 export default function Users() {
   const { toast, showToast } = useData();
   const session = getSession();
-  const myRole = session?.role ?? "MEDTECH";
+  const myRole = session?.role ?? "MEDICAL_STAFF";
 
-  // Admin can only manage MedTech accounts. Super Admin can manage Admin and
-  // MedTech accounts. The server enforces this too; this just shapes the screen.
-  const manageableRoles: Role[] = myRole === "SUPER_ADMIN" ? ["ADMIN", "MEDTECH"] : ["MEDTECH"];
+  // Admins manage Admin and Medical Staff accounts (never their own here).
+  // The server enforces this too; this just shapes the screen.
+  const manageableRoles: Role[] = myRole === "ADMIN" ? ["ADMIN", "MEDICAL_STAFF"] : [];
   const roleOpts = ALL_ROLE_OPTS.filter((o) => manageableRoles.includes(o.value));
   const emptyForm: UserForm = { name: "", username: "", email: "", password: "", confirmPassword: "", role: manageableRoles.length === 1 ? manageableRoles[0] : "" };
 
@@ -182,9 +179,7 @@ export default function Users() {
     }
   };
 
-  const subtitle = myRole === "SUPER_ADMIN"
-    ? "Manage Admin and MedTech accounts and role-based access"
-    : "Manage MedTech accounts";
+  const subtitle = "Manage Admin and Medical Staff accounts and role-based access";
 
   return (
     <div className="space-y-5">
@@ -201,7 +196,7 @@ export default function Users() {
       {/* Role legend: only roles this account can actually manage */}
       <div className="bg-white rounded-xl border border-[#E8E5E2] shadow-sm p-5">
         <h3 className="font-semibold text-[#1C1C2E] mb-3" style={{ fontFamily: "Outfit, sans-serif" }}>
-          {myRole === "SUPER_ADMIN" ? "Manageable Roles" : "Your Scope"}
+          Manageable Roles
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {Object.entries(roleAccess)
@@ -224,7 +219,7 @@ export default function Users() {
       <div className="bg-white rounded-xl border border-[#E8E5E2] shadow-sm">
         <div className="p-4 border-b border-[#E8E5E2] flex items-center justify-between">
           <h3 className="font-semibold text-[#1C1C2E]" style={{ fontFamily: "Outfit, sans-serif" }}>
-            {myRole === "SUPER_ADMIN" ? "Admin & MedTech Accounts" : "MedTech Accounts"}
+            Admin & Medical Staff Accounts
           </h3>
           <span className="text-xs text-[#6B7280]">{total} accounts</span>
         </div>

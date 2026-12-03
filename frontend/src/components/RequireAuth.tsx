@@ -11,9 +11,8 @@ export { clearSession, getSession, isAuthenticated, setSession } from "../lib/se
 export type { Session } from "../lib/session";
 
 const ROLE_LABELS: Record<Role, string> = {
-  SUPER_ADMIN: "Super Admin",
   ADMIN: "Admin",
-  MEDTECH: "MedTech",
+  MEDICAL_STAFF: "Medical Staff",
 };
 
 export function roleLabel(role: Role): string {
@@ -65,21 +64,18 @@ function RequireRole({ allow }: { allow: Role[] }) {
 // Pre-bound guards for use directly as route `Component` values (routes.ts
 // has no JSX, so these wrap RequireRole with a fixed allow-list).
 export function RequireAnyRole() {
-  return <RequireRole allow={["SUPER_ADMIN", "ADMIN", "MEDTECH"]} />;
+  return <RequireRole allow={["ADMIN", "MEDICAL_STAFF"]} />;
 }
 
-export function RequireAdminOrAbove() {
-  return <RequireRole allow={["SUPER_ADMIN", "ADMIN"]} />;
+export function RequireAdmin() {
+  return <RequireRole allow={["ADMIN"]} />;
 }
 
-// Admin and MedTech only — the two operational/medical-record roles.
-// Super Admin is deliberately excluded here: they're system/IT
+// Medical Staff only — the operational/medical-record role.
+// Admin is deliberately excluded here: they're system
 // administration, not blood-bank staff, so they shouldn't manage donor,
 // donation, testing, blood unit, inventory, or analytics data.
 export function RequireOperationalStaff() {
-  return <RequireRole allow={["ADMIN", "MEDTECH"]} />;
+  return <RequireRole allow={["MEDICAL_STAFF"]} />;
 }
 
-export function RequireSuperAdmin() {
-  return <RequireRole allow={["SUPER_ADMIN"]} />;
-}

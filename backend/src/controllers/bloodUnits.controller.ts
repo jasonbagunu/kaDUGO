@@ -160,7 +160,7 @@ async function latestActivity(unitId: string): Promise<LastActivity | null> {
   return a ? { date: fromDbDate(a.occurredAt), note: a.note || a.action, action: a.action } : null;
 }
 
-// ───────────── handlers (Admin and MedTech) ─────────────
+// ───────────── handlers (Medical Staff) ─────────────
 
 export const listBloodUnits = asyncHandler(async (req, res) => {
   const q = listQuerySchema.parse(req.query);

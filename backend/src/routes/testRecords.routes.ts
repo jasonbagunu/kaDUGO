@@ -4,7 +4,7 @@ import { listTestRecords } from "../controllers/testRecords.controller";
 
 const router = Router();
 
-router.use(authenticate, requireRole("ADMIN", "MEDTECH"));
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 router.get("/", listTestRecords);
 
 export default router;

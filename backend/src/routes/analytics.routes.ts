@@ -4,8 +4,8 @@ import { analyticsOverview } from "../controllers/analytics.controller";
 
 const router = Router();
 
-// Admin and MedTech only. Super Admin has no access to analytics.
-router.use(authenticate, requireRole("ADMIN", "MEDTECH"));
+// Medical Staff only. Admins have no access.
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 router.get("/overview", analyticsOverview);
 
 export default router;

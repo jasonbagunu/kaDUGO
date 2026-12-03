@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { Plus, CheckCircle, AlertCircle, Clock, FlaskConical } from "lucide-react";
 import {
   Badge, PageHeader, PrimaryButton, SecondaryButton, SearchInput, Table, Td,
@@ -44,6 +44,30 @@ export default function Testing() {
   const bloodUnits = allUnits;
   const completedRecords = recordsQ.data?.items ?? [];
   const countBy = (st: string) => allUnits.filter((u) => u.testingStatus === st).length;
+
+  // Shortcut from the Donations page: /testing?unit=BLD-... opens the entry form for a unit
+  // that still needs testing, or its saved result when testing is already done (no duplicate).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const handledShortcut = useRef(false);
+  useEffect(() => {
+    const target = searchParams.get("unit");
+    if (!target || handledShortcut.current || !unitsQ.data) return;
+    handledShortcut.current = true;
+    const unit = allUnits.find((u) => u.id === target);
+    if (!unit) {
+      showToast(`Blood unit ${target} was not found.`, "warning");
+    } else if (unit.testingStatus === "Pending" || unit.testingStatus === "For Confirmation") {
+      setActiveTab("pending");
+      resetModal(unit.id);
+      setModalOpen(true);
+    } else {
+      setActiveTab("completed");
+      setSearch(unit.id);
+      showToast(`${unit.id} already has a saved test result.`, "success");
+    }
+    setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unitsQ.data, searchParams]);
 
   const refresh = async () => { await Promise.all([unitsQ.reload(), recordsQ.reload()]); };
 

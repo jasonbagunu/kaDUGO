@@ -167,7 +167,7 @@ const registerDonorSchema = z.object({
 
 // "Donor is registered/verified": turns an arrived pre-registrant into a donor
 // record (or links them to the donor record they already have), so the
-// donation can be recorded against it. Admin and MedTech only.
+// donation can be recorded against it. Medical Staff only.
 export const registerDonorFromPreReg = asyncHandler(async (req, res) => {
   const actor = req.user!;
   const { bloodType: bloodTypeOverride, allowNotArrived } = registerDonorSchema.parse(req.body ?? {});

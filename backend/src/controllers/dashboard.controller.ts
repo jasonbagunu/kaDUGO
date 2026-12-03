@@ -6,19 +6,19 @@ import { getOverview } from "../lib/analytics";
 import { getInventorySummary } from "../lib/inventory";
 
 // The landing page for every role, but each role only receives what it is
-// allowed to see. Super Admin is system administration, not blood-bank staff,
+// allowed to see. Admin is system administration, not blood-bank staff,
 // so they get system figures and upcoming events, and no donor or blood data.
 export const dashboard = asyncHandler(async (req, res) => {
   const actor = req.user!;
   const today = manilaToday();
 
   const [upcomingCount, nextEvent] = await Promise.all([
-    prisma.donationEvent.count({ where: { status: "UPCOMING" } }),
-    prisma.donationEvent.findFirst({ where: { status: "UPCOMING", date: { gte: today } }, orderBy: { date: "asc" } }),
+    prisma.donationEvent.count({ where: { status: "UPCOMING", archivedAt: null } }),
+    prisma.donationEvent.findFirst({ where: { status: "UPCOMING", archivedAt: null, date: { gte: today } }, orderBy: { date: "asc" } }),
   ]);
   const upcomingEvents = { count: upcomingCount, nextDate: nextEvent ? fromDbDate(nextEvent.date) : null };
 
-  if (actor.role === "SUPER_ADMIN") {
+  if (actor.role === "ADMIN") {
     const [byRole, byStatus] = await Promise.all([
       prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
       prisma.user.groupBy({ by: ["status"], _count: { _all: true } }),
@@ -33,12 +33,12 @@ export const dashboard = asyncHandler(async (req, res) => {
         activeUsers: statusCount("ACTIVE"),
         inactiveUsers: statusCount("INACTIVE"),
         admins: roleCount("ADMIN"),
-        medTechs: roleCount("MEDTECH"),
+        medicalStaff: roleCount("MEDICAL_STAFF"),
       },
     });
   }
 
-  // Admin and MedTech
+  // Medical Staff
   const overview = await getOverview("last-6-months");
   const inventory = await getInventorySummary();
   res.json({

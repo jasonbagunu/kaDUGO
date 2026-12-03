@@ -16,8 +16,8 @@ type Topic =
   | "donors" | "donations" | "blood-units" | "test-records" | "inventory" | "analytics"
   | "events" | "pre-registrations" | "dashboard" | "notifications" | "users" | "audit-logs";
 
-const ALL: Role[] = ["SUPER_ADMIN", "ADMIN", "MEDTECH"];
-const OPERATIONS: Role[] = ["ADMIN", "MEDTECH"];
+const ALL: Role[] = ["ADMIN", "MEDICAL_STAFF"];
+const OPERATIONS: Role[] = ["MEDICAL_STAFF"];
 
 // Who may be told about each topic (mirrors the permissions of the API routes).
 const TOPIC_ROLES: Record<Topic, Role[]> = {
@@ -31,8 +31,8 @@ const TOPIC_ROLES: Record<Topic, Role[]> = {
   "pre-registrations": ALL,
   dashboard: ALL,
   notifications: ALL,
-  users: ["SUPER_ADMIN", "ADMIN"],
-  "audit-logs": ["SUPER_ADMIN"],
+  users: ["ADMIN"],
+  "audit-logs": ["ADMIN"],
 };
 
 // Which topics a change under each part of the API affects.

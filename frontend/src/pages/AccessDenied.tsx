@@ -19,7 +19,7 @@ export default function AccessDenied() {
         {session
           ? <>Your account (<strong>{roleLabel(session.role)}</strong>) doesn&apos;t have permission to view this page.</>
           : "You don't have permission to view this page."}
-        {" "}If you believe this is a mistake, contact your Super Admin.
+        {" "}If you believe this is a mistake, contact your Admin.
       </p>
       <div className="mt-6">
         <PrimaryButton onClick={() => navigate("/")}>Back to Dashboard</PrimaryButton>

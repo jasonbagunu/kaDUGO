@@ -133,6 +133,8 @@ export interface ApiEvent {
   eligibleDonors: number;
   donations: number;
   bloodUnits: number;
+  archived: boolean;
+  archivedAt: string | null;
 }
 
 export type ApiAttendance = "Pre-registered" | "Arrived" | "Did Not Arrive";
@@ -339,6 +341,7 @@ export interface ApiInventorySummary {
     expiringSoon: number;
     lowStockThreshold: number;
     isLowStock: boolean;
+    isNoStock?: boolean;
   }[];
   totals: { usable: number; quarantined: number; notUsable: number; pendingTesting: number; expired: number; expiringSoon: number };
   byComponent: { component: string; usable: number }[];
@@ -367,14 +370,14 @@ export interface ApiOverview {
   unitStatus: { name: string; value: number; percent: number }[];
   usabilityRates: { name: string; value: number; percent: number }[];
   testingOutcomes: { name: string; value: number }[];
-  inventoryByBloodType: { type: string; units: number }[];
+  inventoryByBloodType: { type: string; units: number; status: string }[];
   eventPerformance: { id: string; name: string; date: string; preRegistered: number; arrived: number; donations: number; bloodUnits: number }[];
 }
 
 export interface ApiDashboard {
   role: Role;
   upcomingEvents: { count: number; nextDate: string | null };
-  system?: { totalUsers: number; activeUsers: number; inactiveUsers: number; admins: number; medTechs: number };
+  system?: { totalUsers: number; activeUsers: number; inactiveUsers: number; admins: number; medicalStaff: number };
   kpis?: ApiOverview["kpis"];
   inventory?: ApiInventorySummary;
   donationTrends?: ApiOverview["donationTrends"];
