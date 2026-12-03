@@ -4,31 +4,31 @@ import bcrypt from "bcrypt";
 
 const prisma = new PrismaClient();
 
-// The only built-in account. Everyone else is created from the Users page:
-// Super Admin creates Admins, and Admins create MedTechs.
-const SUPER_ADMIN = {
+// The only built-in account. Everyone else is created from the Users page
+// by an Admin, who can create Admins and Medical Staff.
+const ADMIN_USER = {
   id: "USR-001",
-  name: "Super Administrator",
-  username: "superadmin",
+  name: "Administrator",
+  username: "superadmin", // kept so an existing database does not get a second admin
   email: "superadmin@cvrbc.doh.gov.ph",
   password: "admin123",
 } as const;
 
 async function main() {
-  const passwordHash = await bcrypt.hash(SUPER_ADMIN.password, 10);
+  const passwordHash = await bcrypt.hash(ADMIN_USER.password, 10);
 
   // upsert = safe to run the seed more than once. Re-running will NOT reset
   // the password of an account that already exists.
   await prisma.user.upsert({
-    where: { username: SUPER_ADMIN.username },
+    where: { username: ADMIN_USER.username },
     update: {},
     create: {
-      id: SUPER_ADMIN.id,
-      name: SUPER_ADMIN.name,
-      username: SUPER_ADMIN.username,
-      email: SUPER_ADMIN.email,
+      id: ADMIN_USER.id,
+      name: ADMIN_USER.name,
+      username: ADMIN_USER.username,
+      email: ADMIN_USER.email,
       passwordHash,
-      role: "SUPER_ADMIN",
+      role: "ADMIN",
       status: "ACTIVE",
     },
   });
@@ -41,7 +41,7 @@ async function main() {
   });
 
   console.log("Seed complete.");
-  console.log(`  Super Admin -> username: ${SUPER_ADMIN.username}  password: ${SUPER_ADMIN.password}`);
+  console.log(`  Admin -> username: ${ADMIN_USER.username}  password: ${ADMIN_USER.password}`);
 }
 
 main()
