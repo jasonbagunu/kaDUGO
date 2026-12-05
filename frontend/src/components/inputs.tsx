@@ -45,7 +45,7 @@ export function eventContactError(value: string): string {
 }
 
 export function EventContactInput({
-  value, onChange, required, placeholder = "e.g. 09171234567 or 0788441234",
+  value, onChange, required, placeholder = "e.g. 09171234567",
 }: { value: string; onChange: (v: string) => void; required?: boolean; placeholder?: string }) {
   const error = eventContactError(value);
   return (
