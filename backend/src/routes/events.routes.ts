@@ -4,8 +4,8 @@ import { createEvent, getEvent, listEvents, removeEvent, restoreEvent, updateEve
 
 const router = Router();
 
-// Admin and Medical Staff both work with events.
-router.use(authenticate, requireRole("ADMIN", "MEDICAL_STAFF"));
+// Donation events (with their pre-registrations) are handled by the Medical Staff only.
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 
 router.get("/", listEvents);
 router.post("/", createEvent);

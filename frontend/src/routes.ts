@@ -13,7 +13,7 @@ import Testing from "./pages/Testing";
 import Inventory from "./pages/Inventory";
 import Events from "./pages/Events";
 import EventDetail from "./pages/EventDetail";
-import PreRegistrations from "./pages/PreRegistrations";
+import IssuedDisposed from "./pages/IssuedDisposed";
 import PublicRegistration from "./pages/PublicRegistration";
 import Analytics from "./pages/Analytics";
 import Users from "./pages/Users";
@@ -48,17 +48,12 @@ export const router = createBrowserRouter([
           { path: "access-denied", Component: AccessDenied },
 
           // ADMIN and MEDICAL_STAFF — shared overview/scheduling
-          // pages. Dashboard, Events, and Pre-Registrations stay reachable by
-          // Admin (system overview + donation-drive scheduling), even
-          // though they're excluded from the medical/operational modules below.
+          // pages. Only the Dashboard and profile pages are shared. Donation Events (with each
+          // event's pre-registrations) are Medical Staff only.
           {
             Component: RequireAnyRole,
             children: [
               { index: true, Component: Dashboard },
-              { path: "events", Component: Events },
-              { path: "events/create", loader: () => redirect("/events?create=1") },
-              { path: "events/:id", Component: EventDetail },
-              { path: "pre-registrations", Component: PreRegistrations },
               { path: "profile", Component: Profile },
               { path: "manual", Component: UserManual },
             ],
@@ -72,9 +67,15 @@ export const router = createBrowserRouter([
           {
             Component: RequireOperationalStaff,
             children: [
+              { path: "events", Component: Events },
+              { path: "events/create", loader: () => redirect("/events?create=1") },
+              { path: "events/:id", Component: EventDetail },
+              // Pre-registrations now live inside Donation Events; the old address still works.
+              { path: "pre-registrations", loader: () => redirect("/events") },
               { path: "donors", Component: Donors },
               { path: "donors/:id", Component: DonorProfile },
               { path: "donations", Component: Donations },
+              { path: "donations/issued-disposed", Component: IssuedDisposed },
               { path: "donations/:id", Component: DonationDetail },
               { path: "blood-units", Component: BloodUnits },
               { path: "blood-units/:id", Component: Traceability },

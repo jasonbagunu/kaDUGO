@@ -44,7 +44,7 @@ export const COMPONENT_LABEL: Record<BloodComponent, string> = {
 
 export const UNIT_STATUS_LABEL: Record<UnitStatus, string> = {
   PENDING_TESTING: "Pending Testing", USABLE: "Usable", QUARANTINED: "Quarantined",
-  NOT_USABLE: "Not Usable", EXPIRED: "Expired", ISSUED: "Issued",
+  NOT_USABLE: "Not Usable", EXPIRED: "Expired", ISSUED: "Issued", DISPOSED: "Disposed",
 };
 
 export const TESTING_STATUS_LABEL: Record<TestingStatus, string> = {

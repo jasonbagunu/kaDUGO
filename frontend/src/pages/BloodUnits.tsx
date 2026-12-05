@@ -33,6 +33,7 @@ const STATUS_FILTER = [
   { label: "Not Usable", value: "Not Usable" },
   { label: "Expired", value: "Expired" },
   { label: "Issued", value: "Issued" },
+  { label: "Disposed", value: "Disposed" },
 ];
 
 const EDITABLE_STATUS = ["Quarantined", "Not Usable", "Usable"];
@@ -72,7 +73,7 @@ export default function BloodUnits() {
     setEditTarget(u);
   };
 
-  const final = editTarget ? editTarget.status === "Not Usable" || editTarget.status === "Expired" || editTarget.status === "Issued" : false;
+  const final = editTarget ? editTarget.status === "Not Usable" || editTarget.status === "Expired" || editTarget.status === "Issued" || editTarget.status === "Disposed" : false;
   const canMakeUsable = !!editTarget && editTarget.status === "Quarantined" && (editTarget.testingStatus === "Passed" || editTarget.testingStatus === "Completed");
   const statusOpts = [
     ...(editTarget && !EDITABLE_STATUS.includes(editTarget.status) ? [{ label: `${editTarget.status} (current)`, value: editTarget.status }] : []),
@@ -122,8 +123,8 @@ export default function BloodUnits() {
       />
 
       {/* Summary */}
-      <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-        {(["Pending Testing", "Usable", "Quarantined", "Not Usable", "Expired", "Issued"] as const).map((s) => {
+      <div className="grid grid-cols-3 lg:grid-cols-7 gap-3 mb-5">
+        {(["Pending Testing", "Usable", "Quarantined", "Not Usable", "Expired", "Issued", "Disposed"] as const).map((s) => {
           const count = allUnits.filter((u) => u.status === s).length;
           const styles: Record<string, string> = {
             "Pending Testing": "text-gray-600 bg-gray-50 border-gray-200",
@@ -132,6 +133,7 @@ export default function BloodUnits() {
             "Not Usable": "text-red-700 bg-red-50 border-red-200",
             Expired: "text-gray-500 bg-gray-50 border-gray-200",
             Issued: "text-blue-700 bg-blue-50 border-blue-200",
+            Disposed: "text-gray-700 bg-gray-100 border-gray-300",
           };
           return (
             <div key={s} className={`rounded-xl border p-3 flex items-center gap-3 ${styles[s]}`}>

@@ -18,12 +18,11 @@ const ALL_ROLES: Role[] = ["ADMIN", "MEDICAL_STAFF"];
 
 const navItems: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; roles: Role[] }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, roles: ALL_ROLES },
-  { to: "/events", label: "Donation Events", icon: Calendar, roles: ALL_ROLES },
-  { to: "/pre-registrations", label: "Pre-Registrations", icon: ClipboardList, roles: ALL_ROLES },
+  { to: "/events", label: "Donation Events", icon: Calendar, roles: ["MEDICAL_STAFF"] },
   { to: "/donors", label: "Donors", icon: Users, roles: ["MEDICAL_STAFF"] },
   { to: "/donations", label: "Donations", icon: Droplets, roles: ["MEDICAL_STAFF"] },
-  { to: "/blood-units", label: "Blood Units", icon: Droplet, roles: ["MEDICAL_STAFF"] },
   { to: "/testing", label: "Blood Testing", icon: FlaskConical, roles: ["MEDICAL_STAFF"] },
+  { to: "/blood-units", label: "Blood Units", icon: Droplet, roles: ["MEDICAL_STAFF"] },
   { to: "/inventory", label: "Inventory", icon: Package, roles: ["MEDICAL_STAFF"] },
   { to: "/analytics", label: "Analytics & Reports", icon: BarChart3, roles: ["MEDICAL_STAFF"] },
   { to: "/users", label: "Users & Access", icon: ShieldCheck, roles: ["ADMIN"] },
@@ -41,7 +40,7 @@ const pageTitles: Record<string, { title: string; breadcrumbs: string[] }> = {
   "/inventory": { title: "Inventory", breadcrumbs: ["Inventory"] },
   "/manual": { title: "User Manual", breadcrumbs: ["User Manual"] },
   "/events": { title: "Donation Events", breadcrumbs: ["Donation Events"] },
-  "/pre-registrations": { title: "Pre-Registrations", breadcrumbs: ["Pre-Registrations"] },
+  "/donations/issued-disposed": { title: "Issued & Disposed Blood Units", breadcrumbs: ["Donations", "Issued & Disposed"] },
   "/analytics": { title: "Analytics & Reports", breadcrumbs: ["Analytics & Reports"] },
   "/users": { title: "Users & Access", breadcrumbs: ["Users & Access"] },
   "/audit-logs": { title: "Audit Logs", breadcrumbs: ["Audit Logs"] },
@@ -53,6 +52,7 @@ const pageTitles: Record<string, { title: string; breadcrumbs: string[] }> = {
 function getPageInfo(pathname: string) {
   if (pathname.startsWith("/blood-units/")) return { title: "Blood Unit Traceability", breadcrumbs: ["Blood Units", "Traceability"] };
   if (pathname.startsWith("/donors/")) return { title: "Donor Profile", breadcrumbs: ["Donors", "Profile"] };
+  if (pathname === "/donations/issued-disposed") return pageTitles[pathname];
   if (pathname.startsWith("/donations/")) return { title: "Donation Detail", breadcrumbs: ["Donations", "Detail"] };
   if (pathname.startsWith("/events/create")) return { title: "Create Event", breadcrumbs: ["Donation Events", "Create"] };
   if (pathname.startsWith("/events/")) return { title: "Event Details", breadcrumbs: ["Donation Events", "Details"] };
@@ -88,7 +88,7 @@ export default function Layout() {
     other: { label: "Other", chip: "bg-purple-50 text-purple-700 border-purple-200" },
   };
   // Admin has no blood-bank records, so only the categories that apply to them are listed.
-  const CATEGORIES: NotifCategory[] = currentUser.role === "ADMIN" ? ["events", "system"] : ["emergency", "events", "other"];
+  const CATEGORIES: NotifCategory[] = currentUser.role === "ADMIN" ? ["system"] : ["emergency", "events", "other"];
 
   // Live updates: connect while signed in, and re-read the alerts whenever the
   // server says something changed (a unit quarantined, an event added, ...).
@@ -123,7 +123,7 @@ export default function Layout() {
           operational ? api<Paged<ApiUnit>>("/blood-units?status=Usable&expiringWithinDays=7&pageSize=5") : Promise.resolve(null),
           operational ? api<ApiInventorySummary>("/inventory/summary").catch(() => null) : Promise.resolve(null),
           operational ? api<Paged<ApiUnit>>("/blood-units?status=Pending Testing&pageSize=1").catch(() => null) : Promise.resolve(null),
-          api<{ events: ApiEvent[] }>("/events?status=Upcoming&pageSize=50"),
+          operational ? api<{ events: ApiEvent[] }>("/events?status=Upcoming&pageSize=50") : Promise.resolve(null),
           !operational ? api<{ total: number }>("/users?status=INACTIVE&pageSize=1").catch(() => null) : Promise.resolve(null),
           !operational ? api<Paged<ApiAuditLog>>("/audit-logs?action=Failed Login&pageSize=50").catch(() => null) : Promise.resolve(null),
         ]);
@@ -152,12 +152,12 @@ export default function Layout() {
         }
 
         // Donation events starting soon
-        for (const e of events.events) {
+        for (const e of events?.events ?? []) {
           const daysUntil = Math.ceil((new Date(e.date).getTime() - Date.now()) / 86400000);
           if (daysUntil >= 0 && daysUntil <= 3) {
             list.push({
               id: `event-${e.id}`, category: "events", icon: CalendarClock, iconClass: "text-blue-600 bg-blue-50",
-              text: `"${e.name}" starts ${daysUntil === 0 ? "today" : `in ${daysUntil}d`}. ${e.preRegistered} pre-registered.`,
+              text: `"${e.name}" starts ${daysUntil === 0 ? "today" : `in ${daysUntil}d`}. ${e.totalRegistered} pre-registered.`,
               to: `/events/${e.id}`,
             });
           }
@@ -249,9 +249,9 @@ export default function Layout() {
         operational ? api<Paged<ApiDonor>>(`/donors?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
         operational ? api<Paged<ApiUnit>>(`/blood-units?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
         operational ? api<Paged<ApiDonation>>(`/donations?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
-        api<{ events: ApiEvent[] }>(`/events?search=${enc}&pageSize=4`).catch(() => null),
+        operational ? api<{ events: ApiEvent[] }>(`/events?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
         manages ? api<{ users: ApiUser[] }>(`/users?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
-        api<Paged<ApiPreReg>>(`/pre-registrations?search=${enc}&pageSize=4`).catch(() => null),
+        operational ? api<Paged<ApiPreReg>>(`/pre-registrations?search=${enc}&pageSize=4`).catch(() => null) : Promise.resolve(null),
       ]);
       if (seq !== searchSeq.current) return; // a newer search has started
       const groups: SearchGroup[] = [
@@ -259,7 +259,7 @@ export default function Layout() {
         { label: "Blood Units", results: (units?.items ?? []).map((u) => ({ id: u.id, icon: Droplets, label: `Unit ${u.id}`, sublabel: `${u.bloodType} • ${u.status}`, to: `/blood-units/${u.id}` })) },
         { label: "Donations", results: (donations?.items ?? []).map((d) => ({ id: d.id, icon: Activity, label: `Donation ${d.id}`, sublabel: `${d.donorName} • ${d.date}`, to: `/donations/${d.id}` })) },
         { label: "Events", results: (events?.events ?? []).slice(0, 4).map((e) => ({ id: e.id, icon: Calendar, label: e.name, sublabel: `${e.date} • ${e.status}`, to: `/events/${e.id}` })) },
-        { label: "Pre-Registrations", results: (preRegs?.items ?? []).map((p) => ({ id: p.id, icon: ClipboardList, label: p.name, sublabel: `${p.id} • ${p.eventName}`, to: `/pre-registrations?search=${encodeURIComponent(p.id)}` })) },
+        { label: "Pre-Registrations", results: (preRegs?.items ?? []).map((p) => ({ id: p.id, icon: ClipboardList, label: p.name, sublabel: `${p.id} • ${p.eventName}`, to: `/events/${encodeURIComponent(p.eventId)}?tab=Pre-Registrations` })) },
         { label: "Accounts", results: (users?.users ?? []).map((u) => ({ id: u.id, icon: ShieldCheck, label: u.name, sublabel: `@${u.username} • ${roleLabel(u.role)}`, to: `/users?search=${encodeURIComponent(u.username)}` })) },
       ].filter((g) => g.results.length > 0);
       setSearchGroups(groups);
@@ -442,7 +442,7 @@ export default function Layout() {
                 onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
                 onFocus={() => searchQuery && setSearchOpen(true)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder={currentUser.role === "ADMIN" ? "Quick search: accounts, events..." : "Quick search: donors, units..."}
+                placeholder={currentUser.role === "ADMIN" ? "Quick search: accounts..." : "Quick search: donors, units..."}
                 className="pl-9 pr-8 py-1.5 border border-[#E8E5E2] rounded-lg text-sm bg-[#F9F8F7] focus:outline-none focus:ring-2 focus:ring-[#7C2D3E]/20 focus:border-[#7C2D3E] w-52 text-[#1C1C2E]"
               />
               {searchQuery && (

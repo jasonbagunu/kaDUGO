@@ -58,16 +58,30 @@ export async function getOverview(range: Range) {
       year: d.getUTCFullYear(),
       donations: 0,
       units: 0,
+      issued: 0,
+      disposed: 0,
     };
   });
   const bucketOf = new Map(buckets.map((b) => [b.key, b]));
   const keyOf = (d: Date) => fromDbDate(d).slice(0, 7);
 
-  const [donationRows, unitRows, previousDonations] = await Promise.all([
+  // Units issued or disposed in the period, by the date recorded in each unit's history.
+  const periodStart = new Date(`${fromDbDate(start)}T00:00:00+08:00`);
+  const [donationRows, unitRows, previousDonations, closedRows] = await Promise.all([
     prisma.donation.findMany({ where: { status: "COMPLETED", date: { gte: start, lte: today } }, select: { date: true } }),
     prisma.bloodUnit.findMany({ where: { collectionDate: { gte: start, lte: today } }, select: { collectionDate: true } }),
     completedDonationsBetween(prevStart, prevEnd),
+    prisma.unitActivity.findMany({
+      where: { action: { in: ["Issued", "Disposed"] }, occurredAt: { gte: periodStart }, unit: { status: { in: ["ISSUED", "DISPOSED"] } } },
+      select: { action: true, occurredAt: true },
+    }),
   ]);
+  for (const r of closedRows) {
+    const b = bucketOf.get(new Date(r.occurredAt.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 7));
+    if (!b) continue;
+    if (r.action === "Issued") b.issued++;
+    else b.disposed++;
+  }
   for (const d of donationRows) {
     const b = bucketOf.get(keyOf(d.date));
     if (b) b.donations++;
@@ -108,6 +122,7 @@ export async function getOverview(range: Range) {
     { name: "Pending Testing", value: statusCount("PENDING_TESTING") },
     { name: "Expired", value: statusCount("EXPIRED") },
     { name: "Issued", value: statusCount("ISSUED") },
+    { name: "Disposed", value: statusCount("DISPOSED") },
   ];
   const totalUnits = unitStatus.reduce((s, r) => s + r.value, 0);
   const usabilityRates = unitStatus.map((r) => ({
@@ -134,7 +149,8 @@ export async function getOverview(range: Range) {
       id: e.id,
       name: e.name,
       date: fromDbDate(e.date),
-      preRegistered: c.preRegistered,
+      registered: c.totalRegistered, // everyone who signed up
+      preRegistered: c.preRegistered, // still waiting (not yet arrived)
       arrived: c.arrived,
       donations: c.donations,
       bloodUnits: c.bloodUnits,
@@ -152,6 +168,10 @@ export async function getOverview(range: Range) {
       expiringSoonUnits: inventory.totals.expiringSoon,
       quarantinedUnits: inventory.totals.quarantined,
       notUsableUnits: inventory.totals.notUsable,
+      issuedUnits: inventory.totals.issued,
+      disposedUnits: inventory.totals.disposed,
+      issuedInPeriod: buckets.reduce((s, b) => s + b.issued, 0),
+      disposedInPeriod: buckets.reduce((s, b) => s + b.disposed, 0),
       pendingTestingUnits: inventory.totals.pendingTesting,
       expiredUnitsThisMonth: expiredThisMonth,
       upcomingEvents: upcomingCount,

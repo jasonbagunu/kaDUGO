@@ -62,6 +62,7 @@ enum UnitStatus {
   NOT_USABLE      @map("Not Usable")
   EXPIRED         @map("Expired")
   ISSUED          @map("Issued") // given out / released to a hospital or the DOH
+  DISPOSED        @map("Disposed") // physically discarded (was Not Usable or Expired); final
 }
 
 enum TestingStatus {
@@ -200,6 +201,11 @@ model PreRegistration {
   dedupeKey    String?
   bloodType    BloodType?
   registeredAt DateTime   @default(now())
+
+  // "When was your last blood donation?" Either a date, or firstTimeDonor = true.
+  // Both empty means the question was not answered (older sign-ups).
+  lastDonationDate DateTime? @db.Date
+  firstTimeDonor   Boolean?
 
   // Filled in by staff on the day of the event
   attendance   Attendance      @default(PRE_REGISTERED)

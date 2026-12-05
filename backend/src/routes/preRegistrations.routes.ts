@@ -4,12 +4,13 @@ import { listPreRegistrations, registerDonorFromPreReg, updatePreRegistration } 
 
 const router = Router();
 
-router.use(authenticate, requireRole("ADMIN", "MEDICAL_STAFF"));
+// Pre-registrations belong to the donation events, which are Medical Staff only.
+router.use(authenticate, requireRole("MEDICAL_STAFF"));
 
 router.get("/", listPreRegistrations);
 router.patch("/:id", updatePreRegistration);
 
-// Creates/links the donor record. Admin does not handle donor records.
-router.post("/:id/register-donor", requireRole("MEDICAL_STAFF"), registerDonorFromPreReg);
+// Creates/links the donor record.
+router.post("/:id/register-donor", registerDonorFromPreReg);
 
 export default router;

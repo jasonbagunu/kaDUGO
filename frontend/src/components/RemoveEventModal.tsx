@@ -7,9 +7,9 @@ export type RemoveResult = { result: "deleted" | "archived"; id: string; name: s
 
 /** What removing an event will do, in plain words (mirrors the server rule). */
 export function removalOutcome(e: ApiEvent) {
-  const hasRecords = e.donations > 0 || e.preRegistered > 0;
+  const hasRecords = e.donations > 0 || e.totalRegistered > 0;
   return hasRecords
-    ? `"${e.name}" has ${e.donations} donation record${e.donations === 1 ? "" : "s"} and ${e.preRegistered} pre-registration${e.preRegistered === 1 ? "" : "s"}. It will be archived, not erased: it disappears from active event lists and registration closes, but every record stays and it can be restored.`
+    ? `"${e.name}" has ${e.donations} donation record${e.donations === 1 ? "" : "s"} and ${e.totalRegistered} pre-registration${e.totalRegistered === 1 ? "" : "s"}. It will be archived, not erased: it disappears from active event lists and registration closes, but every record stays and it can be restored.`
     : `"${e.name}" has no donation records or pre-registrations, so it will be deleted permanently.`;
 }
 
@@ -29,7 +29,7 @@ export default function RemoveEventModal({ open, onClose, events, eventId, onRem
 
   const event = events.find((e) => e.id === selected);
   const options = [{ label: "Select an event", value: "" }, ...events.map((e) => ({ label: `${e.name} (${e.date})`, value: e.id }))];
-  const willArchive = !!event && (event.donations > 0 || event.preRegistered > 0);
+  const willArchive = !!event && (event.donations > 0 || event.totalRegistered > 0);
 
   const doRemove = async () => {
     if (!event) return;

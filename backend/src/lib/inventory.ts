@@ -22,12 +22,15 @@ export interface StatusCounts {
   pendingTesting: number;
   expired: number;
   issued: number;
+  disposed: number;
   expiringSoon: number;
 }
 
-const emptyCounts = (): StatusCounts => ({ usable: 0, quarantined: 0, notUsable: 0, pendingTesting: 0, expired: 0, issued: 0, expiringSoon: 0 });
+const emptyCounts = (): StatusCounts => ({ usable: 0, quarantined: 0, notUsable: 0, pendingTesting: 0, expired: 0, issued: 0, disposed: 0, expiringSoon: 0 });
 
 // Current stock, counted live from the blood units: nothing here is stored.
+// Only Usable units are available stock. Issued and Disposed units have left the
+// inventory: they are counted separately and never added to what is available.
 export async function getInventorySummary() {
   await sweepExpiredUnits(); // expired units must not be counted as stock
   const today = manilaToday();
@@ -52,6 +55,7 @@ export async function getInventorySummary() {
     else if (row.status === "PENDING_TESTING") c.pendingTesting += n;
     else if (row.status === "EXPIRED") c.expired += n;
     else if (row.status === "ISSUED") c.issued += n;
+    else if (row.status === "DISPOSED") c.disposed += n;
   }
   for (const row of expiringRows) perType.get(row.bloodType)!.expiringSoon = row._count._all;
 

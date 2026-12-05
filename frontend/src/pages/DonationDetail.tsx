@@ -62,7 +62,7 @@ export default function DonationDetail() {
     if (!donation.bloodUnitId) return 0;
     if (!bloodUnit) return 1;
     if (bloodUnit.status === "Usable" || bloodUnit.status === "Quarantined") return 4;
-    if (bloodUnit.status === "Not Usable" || bloodUnit.status === "Expired") return 4;
+    if (bloodUnit.status === "Not Usable" || bloodUnit.status === "Expired" || bloodUnit.status === "Issued" || bloodUnit.status === "Disposed") return 4;
     if (testRecord) return 3;
     return 2; // pending testing
   })();

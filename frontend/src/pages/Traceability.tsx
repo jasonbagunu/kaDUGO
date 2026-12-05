@@ -11,6 +11,7 @@ export default function Traceability() {
   const { toast, showToast } = useData();
   const { data, loading, error, reload } = useApi<ApiUnitDetail>(id ? `/blood-units/${encodeURIComponent(id)}` : null);
   const [busy, setBusy] = useState(false);
+  const [disposeReason, setDisposeReason] = useState("");
 
   if (!data) {
     return (
@@ -28,13 +29,15 @@ export default function Traceability() {
   const testRecord = data.testRecords[0] ?? null;
   const isPendingTesting = unit.testingStatus === "Pending" && !testRecord;
   const processedEntry = history.find((h) => h.action === "Processed");
-  const disposed = history.some((h) => h.action === "Disposed");
+  const disposed = unit.status === "Disposed" || history.some((h) => h.action === "Disposed");
   const finalStatus = unit.status === "Not Usable" || unit.status === "Expired";
 
   const record = async (action: "Processed" | "Disposed") => {
+    if (action === "Disposed" && disposeReason.trim().length < 3) { showToast("Enter the reason for disposal.", "error"); return; }
     setBusy(true);
     try {
-      await api(`/blood-units/${unit.id}/activities`, { method: "POST", body: { action } });
+      await api(`/blood-units/${unit.id}/activities`, { method: "POST", body: action === "Disposed" ? { action, note: disposeReason.trim() } : { action } });
+      setDisposeReason("");
       await reload();
       showToast(action === "Processed" ? "Processing recorded." : "Disposal recorded.");
     } catch (e) {
@@ -50,6 +53,7 @@ export default function Traceability() {
     "Not Usable": "text-red-700 bg-red-50 border-red-300",
     Expired: "text-gray-600 bg-gray-50 border-gray-300",
     Issued: "text-blue-700 bg-blue-50 border-blue-300",
+    Disposed: "text-gray-700 bg-gray-100 border-gray-300",
     "Pending Testing": "text-gray-600 bg-gray-50 border-gray-300",
   };
 
@@ -243,7 +247,7 @@ export default function Traceability() {
               label="Current Status"
               status={
                 isPendingTesting ? "pending"
-                  : unit.status === "Usable" || unit.status === "Issued" ? "completed"
+                  : unit.status === "Usable" || unit.status === "Issued" || unit.status === "Disposed" ? "completed"
                   : unit.status === "Quarantined" ? "warning"
                   : "error"
               }
@@ -281,7 +285,16 @@ export default function Traceability() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-bold text-[#1C1C2E] text-lg" style={{ fontFamily: "Outfit, sans-serif" }}>Activity History</h2>
           {finalStatus && !disposed && (
-            <button disabled={busy} onClick={() => void record("Disposed")} className="text-xs border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-60 rounded-lg px-3 py-1.5 font-medium cursor-pointer">Record Disposal</button>
+            <div className="flex items-center gap-2">
+              <input
+                value={disposeReason}
+                onChange={(e) => setDisposeReason(e.target.value)}
+                placeholder="Reason for disposal"
+                aria-label="Reason for disposal"
+                className="border border-[#E8E5E2] rounded-lg px-3 py-1.5 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-[#7C2D3E]/20 focus:border-[#7C2D3E]"
+              />
+              <button disabled={busy || disposeReason.trim().length < 3} onClick={() => void record("Disposed")} className="text-xs border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-60 rounded-lg px-3 py-1.5 font-medium cursor-pointer whitespace-nowrap">Record Disposal</button>
+            </div>
           )}
         </div>
         {history.length === 0 ? (

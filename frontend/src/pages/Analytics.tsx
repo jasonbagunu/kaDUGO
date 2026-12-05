@@ -6,7 +6,7 @@ import { useData } from "../context/DataContext";
 import { type ApiOverview } from "../lib/api";
 import { useApi } from "../lib/useApi";
 import { formatStock } from "../lib/stock";
-import { generateReportPDF, exportDataPDF, exportDataExcel, AnalyticsReportData } from "../lib/exportAnalytics";
+import { generateReportPDF, exportDataExcel, AnalyticsReportData } from "../lib/exportAnalytics";
 
 const DATE_RANGE_LABELS: Record<string, string> = {
   "last-6-months": "Last 6 Months",
@@ -15,7 +15,7 @@ const DATE_RANGE_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  Usable: "#166534", Quarantined: "#B45309", "Not Usable": "#991B1B", "Pending Testing": "#6B7280", Expired: "#D1D5DB", Issued: "#1D4ED8",
+  Usable: "#166534", Quarantined: "#B45309", "Not Usable": "#991B1B", "Pending Testing": "#6B7280", Expired: "#D1D5DB", Issued: "#1D4ED8", Disposed: "#4B5563",
   "Non-Reactive": "#166534", Reactive: "#991B1B", "For Confirmation": "#B45309", Pending: "#9CA3AF",
 };
 const colorOf = (name: string) => STATUS_COLORS[name] ?? "#9CA3AF";
@@ -35,7 +35,8 @@ export default function Analytics() {
   const usabilityData = (data?.usabilityRates ?? []).map((d) => ({ name: d.name, value: d.percent, color: colorOf(d.name) }));
   const eventPerf = (data?.eventPerformance ?? []).map((e) => ({
     name: e.name.split("–")[0].trim().slice(0, 20),
-    preRegistered: e.preRegistered,
+    registered: e.registered,
+    arrived: e.arrived,
     donations: e.donations,
     units: e.bloodUnits,
   }));
@@ -43,6 +44,7 @@ export default function Analytics() {
   const buildReportData = (): AnalyticsReportData => ({
     dateRangeLabel: DATE_RANGE_LABELS[dateRange] ?? "All Time",
     donationTrends: filteredDonationTrends,
+    closedTrends: filteredDonationTrends.map((t) => ({ month: t.month, issued: t.issued, disposed: t.disposed })),
     inventoryByType: inventoryChartData.map((d) => ({ type: d.type, units: d.units, status: d.status })),
     testingOutcomes: testingOutcomeData.map((d) => ({ name: d.name, value: d.value })),
     eventPerformance: eventPerf,
@@ -57,18 +59,6 @@ export default function Analytics() {
       showToast("Report generated and downloaded.", "success");
     } catch {
       showToast("Something went wrong generating the report.", "error");
-    } finally {
-      setExporting(null);
-    }
-  };
-
-  const handleExportPDF = () => {
-    setExporting("pdf");
-    try {
-      exportDataPDF(buildReportData());
-      showToast("Data exported to PDF.", "success");
-    } catch {
-      showToast("Something went wrong exporting to PDF.", "error");
     } finally {
       setExporting(null);
     }
@@ -100,9 +90,6 @@ export default function Analytics() {
             </select>
             <SecondaryButton onClick={handleGenerateReport} disabled={exporting !== null || !data}>
               <FileText className="w-4 h-4" /> {exporting === "report" ? "Generating..." : "Generate Report"}
-            </SecondaryButton>
-            <SecondaryButton onClick={handleExportPDF} disabled={exporting !== null || !data}>
-              <Download className="w-4 h-4" /> {exporting === "pdf" ? "Exporting..." : "Export PDF"}
             </SecondaryButton>
             <SecondaryButton onClick={handleExportExcel} disabled={exporting !== null || !data}>
               <Download className="w-4 h-4" /> {exporting === "excel" ? "Exporting..." : "Export Excel"}
@@ -217,12 +204,44 @@ export default function Analytics() {
             <YAxis tick={{ fontSize: 11, fill: "#9CA3AF" }} />
             <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E8E5E2" }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Bar dataKey="preRegistered" fill="#E8D0D4" radius={[4, 4, 0, 0]} name="Pre-Registered" />
+            <Bar dataKey="registered" fill="#E8D0D4" radius={[4, 4, 0, 0]} name="Sign-ups" />
+            <Bar dataKey="arrived" fill="#B88A94" radius={[4, 4, 0, 0]} name="Arrived" />
             <Bar dataKey="donations" fill="#7C2D3E" radius={[4, 4, 0, 0]} name="Donations" />
             <Bar dataKey="units" fill="#C9363A" radius={[4, 4, 0, 0]} name="Blood Units" />
           </BarChart>
         </ResponsiveContainer>
         )}
+      </div>
+
+      {/* Issued and disposed units: kept apart from available stock */}
+      <div className="bg-white rounded-xl border border-[#E8E5E2] shadow-sm p-5">
+        <h3 className="font-semibold text-[#1C1C2E] mb-1" style={{ fontFamily: "Outfit, sans-serif" }}>Issued &amp; Disposed Units</h3>
+        <p className="text-xs text-[#6B7280] mb-4">Units given out or discarded · {DATE_RANGE_LABELS[dateRange]}. Issued and disposed units are never counted as available stock.</p>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+          {[
+            { label: "Available now", value: data?.kpis.usableUnits ?? 0, style: "text-green-700 bg-green-50 border-green-200" },
+            { label: "Issued (all time)", value: data?.kpis.issuedUnits ?? 0, style: "text-blue-700 bg-blue-50 border-blue-200" },
+            { label: "Disposed (all time)", value: data?.kpis.disposedUnits ?? 0, style: "text-gray-700 bg-gray-100 border-gray-300" },
+            { label: "Issued this period", value: data?.kpis.issuedInPeriod ?? 0, style: "text-blue-700 bg-blue-50 border-blue-200" },
+            { label: "Disposed this period", value: data?.kpis.disposedInPeriod ?? 0, style: "text-gray-700 bg-gray-100 border-gray-300" },
+          ].map((t) => (
+            <div key={t.label} className={`rounded-xl border p-3 ${t.style}`}>
+              <div className="text-2xl font-bold" style={{ fontFamily: "Outfit, sans-serif" }}>{t.value}</div>
+              <div className="text-xs font-medium">{t.label}</div>
+            </div>
+          ))}
+        </div>
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={filteredDonationTrends} margin={{ top: 0, right: 5, left: -20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F0ED" />
+            <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#9CA3AF" }} />
+            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#9CA3AF" }} />
+            <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E8E5E2" }} />
+            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Bar dataKey="issued" fill="#1D4ED8" radius={[4, 4, 0, 0]} name="Issued" />
+            <Bar dataKey="disposed" fill="#4B5563" radius={[4, 4, 0, 0]} name="Disposed" />
+          </BarChart>
+        </ResponsiveContainer>
       </div>
 
       {toast && <Toast message={toast.message} type={toast.type} />}

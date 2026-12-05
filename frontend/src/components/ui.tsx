@@ -27,6 +27,7 @@ const badgeStyles: Record<string, string> = {
   Reactive: "bg-red-50 text-red-800 border border-red-200",
   Expired: "bg-gray-100 text-gray-600 border border-gray-200",
   Issued: "bg-blue-50 text-blue-800 border border-blue-200",
+  Disposed: "bg-gray-200 text-gray-700 border border-gray-300",
   Inactive: "bg-gray-100 text-gray-600 border border-gray-200",
   Cancelled: "bg-gray-100 text-gray-600 border border-gray-200",
   Pending: "bg-gray-100 text-gray-600 border border-gray-200",

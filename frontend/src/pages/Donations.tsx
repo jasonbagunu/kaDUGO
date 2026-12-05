@@ -10,6 +10,7 @@ import { api, errorMessage, type ApiDonation, type ApiDonor, type ApiEvent, type
 import { useApi, useDebounced } from "../lib/useApi";
 import Pagination from "../components/Pagination";
 import RemoveEventModal, { type RemoveResult } from "../components/RemoveEventModal";
+import DonationsTabs from "../components/DonationsTabs";
 
 const STATUS_OPTS = [
   { label: "All Status", value: "" },
@@ -148,7 +149,8 @@ export default function Donations() {
     setIssueError("");
     try {
       if (isDisposal) {
-        await api(`/blood-units/${unit.id}/activities`, { method: "POST", body: { action: "Disposed", note: issueForm.note || `Disposed on ${issueForm.issuedDate}` } });
+        if (!issueForm.note.trim()) { setIssueError("Enter the reason for disposal."); setIssuing(false); return; }
+        await api(`/blood-units/${unit.id}/activities`, { method: "POST", body: { action: "Disposed", note: issueForm.note.trim(), date: issueForm.issuedDate } });
       } else {
         await api(`/blood-units/${unit.id}/issue`, { method: "POST", body: issueForm });
       }
@@ -191,6 +193,7 @@ export default function Donations() {
           </div>
         }
       />
+      <DonationsTabs />
       <RemoveEventModal
         open={removeEventOpen}
         onClose={() => setRemoveEventOpen(false)}
@@ -356,7 +359,7 @@ export default function Donations() {
               <div><div className="text-[#9CA3AF] font-semibold uppercase">Status</div><div className="mt-0.5"><Badge status={issueTarget.bloodUnit.status} /></div></div>
             </div>
             {isDisposal ? (
-              <p className="text-xs text-[#6B7280]">This unit is {issueTarget.bloodUnit.status}. Recording disposal keeps the unit in the traceability history.</p>
+              <p className="text-xs text-[#6B7280]">This unit is {issueTarget.bloodUnit.status}. Recording disposal moves it to Issued &amp; Disposed Blood Units and keeps its full traceability history.</p>
             ) : (
               <>
                 <p className="text-xs text-[#6B7280]">Issuing takes the unit out of the inventory. This cannot be undone.</p>
@@ -368,8 +371,8 @@ export default function Donations() {
             <FormField label={isDisposal ? "Disposal Date" : "Date Issued"} required>
               <TextInput type="date" value={issueForm.issuedDate} onChange={(v) => setIssueForm((f) => ({ ...f, issuedDate: v }))} required />
             </FormField>
-            <FormField label="Note">
-              <TextInput value={issueForm.note} onChange={(v) => setIssueForm((f) => ({ ...f, note: v }))} placeholder={isDisposal ? "e.g. Incinerated per DOH protocol" : "e.g. Request no. / patient ward"} />
+            <FormField label={isDisposal ? "Reason for Disposal" : "Note"} required={isDisposal}>
+              <TextInput value={issueForm.note} onChange={(v) => setIssueForm((f) => ({ ...f, note: v }))} placeholder={isDisposal ? "e.g. Reactive result, expired, damaged bag" : "e.g. Request no. / patient ward"} />
             </FormField>
             <div className="flex items-center gap-3 pt-4 border-t border-[#E8E5E2]">
               <PrimaryButton type="submit" disabled={issuing}>{issuing ? "Saving..." : isDisposal ? "Record Disposal" : "Confirm Issue"}</PrimaryButton>

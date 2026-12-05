@@ -1,9 +1,10 @@
 import EventContactInfo from "../components/EventContactInfo";
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeft, Calendar, MapPin, Users, Droplets, Clock, Share2, Copy, QrCode, ExternalLink, Settings2, Trash2 } from "lucide-react";
 import { Badge, KPICard, Modal, Toast, FormField, SelectInput, PrimaryButton, SecondaryButton } from "../components/ui";
 import PreRegActions from "../components/PreRegActions";
+import EventPreRegList from "../components/EventPreRegList";
 import RemoveEventModal from "../components/RemoveEventModal";
 import { useData } from "../context/DataContext";
 import { api, errorMessage, type ApiEvent, type ApiPreReg, type ApiDonation, type ApiDonor, type Paged } from "../lib/api";
@@ -34,7 +35,10 @@ export default function EventDetail() {
   const eventDonations = donQ.data?.items ?? [];
   const donorsById = new Map((donorQ.data?.items ?? []).map((d) => [d.id, d]));
 
-  const [tab, setTab] = useState<Tab>("Overview");
+  // /events/EVT-...?tab=Pre-Registrations opens that tab (used by quick search and links).
+  const [searchParams] = useSearchParams();
+  const wanted = searchParams.get("tab");
+  const [tab, setTab] = useState<Tab>(() => (tabs.includes(wanted as Tab) ? (wanted as Tab) : "Overview"));
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -180,8 +184,8 @@ export default function EventDetail() {
 
       {/* KPIs — derived from actual records, not cached counters */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <KPICard title="Pre-Registered" value={event.preRegistered} icon={<Users className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" />
-        <KPICard title="Arrived" value={event.arrived} icon={<Users className="w-5 h-5 text-[#7C2D3E]" />} iconBg="bg-[#FDF2F4]" />
+        <KPICard title="Pre-Registered" value={event.preRegistered} sub={`${event.totalRegistered} total sign-ups`} icon={<Users className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" />
+        <KPICard title="Arrived" value={event.arrived} sub={event.didNotArrive > 0 ? `${event.didNotArrive} did not arrive` : undefined} icon={<Users className="w-5 h-5 text-[#7C2D3E]" />} iconBg="bg-[#FDF2F4]" />
         <KPICard title="Donated" value={donatedCount} icon={<Users className="w-5 h-5 text-green-700" />} iconBg="bg-green-50" />
         <KPICard title="Donations" value={event.donations} icon={<Droplets className="w-5 h-5 text-[#7C2D3E]" />} iconBg="bg-[#FDF2F4]" />
         <KPICard title="Blood Units" value={event.bloodUnits} icon={<Clock className="w-5 h-5 text-purple-700" />} iconBg="bg-purple-50" />
@@ -199,8 +203,8 @@ export default function EventDetail() {
               }`}
             >
               {t}
-              {t === "Pre-Registrations" && eventPreRegs.length > 0 && (
-                <span className="ml-1.5 text-[10px] bg-[#FDF2F4] text-[#7C2D3E] rounded-full px-1.5 py-0.5">{eventPreRegs.length}</span>
+              {t === "Pre-Registrations" && event.totalRegistered > 0 && (
+                <span className="ml-1.5 text-[10px] bg-[#FDF2F4] text-[#7C2D3E] rounded-full px-1.5 py-0.5">{event.totalRegistered}</span>
               )}
             </button>
           ))}
@@ -239,62 +243,7 @@ export default function EventDetail() {
           )}
 
           {tab === "Pre-Registrations" && (
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm text-[#6B7280]">{eventPreRegs.length} pre-registered participants{preQ.loading && !preQ.data ? " (loading...)" : ""}</p>
-                <div className="flex items-center gap-2 text-xs text-[#6B7280]">
-                  <span className="w-2 h-2 rounded-full bg-green-500" /> Donated
-                  <span className="w-2 h-2 rounded-full bg-blue-500 ml-2" /> Pre-registered
-                  <span className="w-2 h-2 rounded-full bg-red-400 ml-2" /> Did Not Donate
-                </div>
-              </div>
-              {eventPreRegs.length === 0 ? (
-                <div className="py-12 text-center text-[#6B7280]">
-                  <Users className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                  <p className="font-medium">No pre-registrations yet</p>
-                  <p className="text-sm mt-1">Share the public registration link to receive sign-ups.</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-[#E8E5E2]">
-                        {["Reg. ID", "Name", "Contact", "Blood Type", "Reg. Date", "Attendance", "Donation", "Actions"].map((h) => (
-                          <th key={h} className="text-left py-3 px-4 text-xs font-semibold text-[#6B7280] uppercase tracking-wide whitespace-nowrap">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F3F0ED]">
-                      {eventPreRegs.map((r) => (
-                        <tr key={r.id} className="hover:bg-[#F9F8F7] transition-colors">
-                          <td className="py-3 px-4 text-xs font-mono text-[#6B7280]">{r.id}</td>
-                          <td className="py-3 px-4">
-                            <div className="font-medium text-[#1C1C2E]">{r.name}</div>
-                            {r.donorId && (
-                              <Link to={`/donors/${r.donorId}`} className="text-[10px] font-mono text-[#7C2D3E] hover:underline">{r.donorId}</Link>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-[#6B7280]">{r.contact}</td>
-                          <td className="py-3 px-4">
-                            {r.bloodType ? (
-                              <span className="inline-flex items-center justify-center w-9 h-6 bg-[#FDF2F4] text-[#7C2D3E] rounded text-xs font-bold border border-[#F0D0D6]">{r.bloodType}</span>
-                            ) : (
-                              <span className="text-xs text-[#9CA3AF]">Unknown</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-[#6B7280]">{r.date}</td>
-                          <td className="py-3 px-4"><Badge status={r.attendance} /></td>
-                          <td className="py-3 px-4"><Badge status={r.outcome} /></td>
-                          <td className="py-3 px-4">
-                            <PreRegActions preReg={r} onChanged={refreshAll} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+            <EventPreRegList eventId={event.id} onChanged={refreshAll} />
           )}
 
           {tab === "Donors" && (
@@ -452,7 +401,7 @@ export default function EventDetail() {
               <div className="text-3xl mb-2">📊</div>
               <p className="font-medium">Event Analytics</p>
               <p className="text-sm mt-1">
-                Pre-Registered: {event.preRegistered} · Arrived: {event.arrived} · Donated: {donatedCount} · Donations: {event.donations} · Blood Units: {event.bloodUnits}
+                Pre-Registered: {event.preRegistered} · Arrived: {event.arrived} · Total sign-ups: {event.totalRegistered} · Donated: {donatedCount} · Donations: {event.donations} · Blood Units: {event.bloodUnits}
               </p>
             </div>
           )}

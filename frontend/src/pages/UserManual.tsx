@@ -73,7 +73,8 @@ const SECTIONS: Section[] = [
     ],
     tips: [
       "The system blocks a donation if the donor already has one for the same event or has not reached the next eligible date.",
-      "To release a **Usable** unit, click **Issued**, type who it goes to and confirm. For **Not Usable** or **Expired** units, click **Dispose**.",
+      "To release a **Usable** unit, click **Issued**, type who it goes to and confirm. For **Not Usable** or **Expired** units, click **Dispose**, enter the date and the **reason for disposal**.",
+      "Open the **Issued & Disposed Blood Units** tab (next to Donation Records) to see every unit that was issued or disposed of: blood type, date of donation, date issued or disposed, status and remarks. Use the **Issued** and **Disposed** tabs to separate them.",
     ],
   },
   {
@@ -100,7 +101,7 @@ const SECTIONS: Section[] = [
       "Read the stages from top to bottom: **Collection** (donor, event, component), **Testing & Screening**, **Processing**, **Storage** and **Current Status**.",
       "To update the storage location, shelf, position or status, click the pencil icon, write a **reason** and save.",
     ],
-    tips: ["Units that are Issued, Not Usable or Expired are final and cannot be changed."],
+    tips: ["Units that are Issued, Disposed, Not Usable or Expired are final and cannot be changed.", "To dispose of a Not Usable or Expired unit, type the **reason for disposal** on its page and click **Record Disposal**. The unit then moves to Issued & Disposed Blood Units; its history stays."],
   },
   {
     id: "inventory", title: "Inventory Management", icon: Package, roles: STAFF, to: "/inventory", img: "inventory",
@@ -129,18 +130,19 @@ const SECTIONS: Section[] = [
     steps: [
       "On **Analytics & Reports**, choose the period first.",
       "Click **Generate Report** for a PDF report with a summary and tables.",
-      "Click **Export PDF** for the data tables only, in the same layout.",
-      "Click **Export Excel** for one landscape worksheet with all tables side by side. It prints on a single page width.",
+      "Click **Export Excel** for one landscape worksheet with all tables side by side, including issued and disposed units. It prints on a single page width.",
     ],
-    tips: ["Blood types with zero usable units appear as **No Blood** in the reports too."],
+    tips: ["Blood types with zero usable units appear as **No Blood** in the reports too.", "Issued and disposed units are reported separately and are never counted as available stock."],
   },
   {
-    id: "events", title: "Events & Pre-Registrations", icon: Calendar, roles: ALL, to: "/events",
+    id: "events", title: "Events & Pre-Registrations", icon: Calendar, roles: STAFF, to: "/events",
     intro: "Schedule donation drives and follow who signed up.",
     steps: [
       "Open **Donation Events** and click **Create Event**. Fill in name, date, times, location, organizer and contact number.",
       "Open an event to copy its **public registration link** or **QR Code** for donors.",
-      "On **Pre-Registrations**, search or filter people. On the day, click **Update Status** and choose **Arrived** or **Did Not Arrive**.",
+      "Pre-registrations are inside each event. On the **Donation Events** page, click **Pre-registered donors** on an event card (or open the event and use its **Pre-Registrations** tab) to see everyone who signed up for that event. Search by name, contact or ID, or filter by status.",
+      "Click a name or **Details** to see the registration, including **When was your last blood donation?** (a date, or first-time donor). Staff can correct it with **Edit**.",
+      "On the day, click **Update Status** and choose **Arrived** or **Did Not Arrive**. When someone is marked **Arrived**, the event's **Pre-Registered** number goes down by one and **Arrived** goes up by one. **Total sign-ups** stays the same.",
       "Medical Staff: click **Register Donor** for someone who arrived and is not yet a donor.",
       "To remove an event, click **Remove** on its card or on its page (Medical Staff can also use **Remove Event** on the Donations page). Read the message, then confirm.",
     ],

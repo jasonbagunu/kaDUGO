@@ -80,6 +80,12 @@ export default function Inventory() {
         ))}
       </div>
 
+      {/* Units that have left the inventory are counted apart from available stock */}
+      <p className="text-xs text-[#6B7280]" data-testid="inventory-closed-note">
+        Not counted as available: <strong>{summary?.totals.issued ?? 0}</strong> issued and <strong>{summary?.totals.disposed ?? 0}</strong> disposed unit{(summary?.totals.disposed ?? 0) === 1 ? "" : "s"}.{" "}
+        <Link to="/donations/issued-disposed" className="text-[#7C2D3E] hover:underline font-medium">View issued and disposed records</Link>
+      </p>
+
       {/* Blood Type Grid */}
       <div>
         <h3 className="font-semibold text-[#1C1C2E] mb-3" style={{ fontFamily: "Outfit, sans-serif" }}>Inventory by Blood Type</h3>

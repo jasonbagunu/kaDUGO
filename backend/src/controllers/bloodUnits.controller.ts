@@ -73,6 +73,8 @@ const issueSchema = z.object({
 const activitySchema = z.object({
   action: z.enum(["Processed", "Disposed"], { message: "Action must be Processed or Disposed." }),
   note: z.string().trim().max(300, "Note is too long.").optional(),
+  // The date the step happened (for example the disposal date); today when left out.
+  date: z.preprocess(emptyToUndefined, pastDate("The date cannot be in the future.").optional()),
 });
 
 // ───────────── what we send back ─────────────
@@ -290,6 +292,7 @@ export const recordTest = asyncHandler(async (req, res) => {
     if (unit.status === "EXPIRED") throw new AppError(409, "This unit has expired and can no longer be tested.");
     if (unit.status === "NOT_USABLE") throw new AppError(409, "This unit is marked Not Usable and can no longer be tested.");
     if (unit.status === "ISSUED") throw new AppError(409, "This unit has been issued and can no longer be tested.");
+    if (unit.status === "DISPOSED") throw new AppError(409, "This unit has been disposed and can no longer be tested.");
     throw new AppError(409, "This unit has already completed testing.");
   }
 
@@ -373,11 +376,13 @@ export const changeUnitStatus = asyncHandler(async (req, res) => {
   const unit = await loadUnit(String(req.params.id));
   const from = unit.status;
 
-  if (from === "EXPIRED" || from === "NOT_USABLE" || from === "ISSUED") {
+  if (from === "EXPIRED" || from === "NOT_USABLE" || from === "ISSUED" || from === "DISPOSED") {
     throw new AppError(409, `This unit is ${UNIT_STATUS_LABEL[from]}; that status is final and cannot be changed.`);
   }
   if (to === from) throw new AppError(409, `This unit is already ${UNIT_STATUS_LABEL[to]}.`);
   if (to === "EXPIRED") throw new AppError(409, "Units are marked Expired automatically when their date passes.");
+  if (to === "ISSUED") throw new AppError(409, "Use Issue to release a unit; it records who received it.");
+  if (to === "DISPOSED") throw new AppError(409, "Use Record Disposal for Not Usable or Expired units.");
   if (to === "PENDING_TESTING") throw new AppError(409, "A unit cannot be sent back to Pending Testing.");
   if (to === "USABLE" && !(from === "QUARANTINED" && (unit.testingStatus === "PASSED" || unit.testingStatus === "COMPLETED"))) {
     throw new AppError(409, "A unit can only be made Usable after it has passed testing. Record its test results instead.");
@@ -411,6 +416,9 @@ export const updateUnitStorage = asyncHandler(async (req, res) => {
   const actor = req.user!;
   const data = storageSchema.parse(req.body);
   const unit = await loadUnit(String(req.params.id));
+  if (unit.status === "ISSUED" || unit.status === "DISPOSED") {
+    throw new AppError(409, `This unit is ${UNIT_STATUS_LABEL[unit.status]}, so its storage can no longer be changed.`);
+  }
 
   const parts: string[] = [];
   if (data.storageLocation !== undefined) parts.push(`location ${data.storageLocation}`);
@@ -453,13 +461,24 @@ export const addUnitActivity = asyncHandler(async (req, res) => {
     }
     const already = await prisma.unitActivity.findFirst({ where: { unitId: unit.id, action: "Disposed" } });
     if (already) throw new AppError(409, "This unit is already recorded as disposed.");
-  } else if (unit.status === "NOT_USABLE" || unit.status === "EXPIRED" || unit.status === "ISSUED") {
-    throw new AppError(409, "A Not Usable, Expired or Issued unit cannot be processed.");
+  } else if (unit.status === "NOT_USABLE" || unit.status === "EXPIRED" || unit.status === "ISSUED" || unit.status === "DISPOSED") {
+    throw new AppError(409, "A Not Usable, Expired, Issued or Disposed unit cannot be processed.");
   }
 
   await prisma.$transaction(async (tx) => {
+    // Disposal is final: the unit moves to the Disposed status (and so to the
+    // Issued and Disposed Blood Units page). Its whole history stays.
+    if (data.action === "Disposed") {
+      await tx.bloodUnit.update({ where: { id: unit.id }, data: { status: "DISPOSED" } });
+    }
     await tx.unitActivity.create({
-      data: { unitId: unit.id, action: data.action, note: data.note ?? "", performedById: actor.id },
+      data: {
+        unitId: unit.id,
+        action: data.action,
+        note: data.note || (data.action === "Disposed" ? `Disposed (was ${UNIT_STATUS_LABEL[unit.status]})` : ""),
+        performedById: actor.id,
+        ...(data.date && data.date !== manilaTodayString() ? { occurredAt: new Date(`${data.date}T12:00:00+08:00`) } : {}),
+      },
     });
     await logAudit(tx, {
       userId: actor.id,
@@ -485,6 +504,7 @@ export const issueUnit = asyncHandler(async (req, res) => {
   const unit = await loadUnit(String(req.params.id));
 
   if (unit.status === "ISSUED") throw new AppError(409, "This unit has already been issued.");
+  if (unit.status === "DISPOSED") throw new AppError(409, "This unit was disposed and cannot be issued.");
   if (unit.status !== "USABLE") {
     throw new AppError(409, `Only Usable units can be issued. This unit is ${UNIT_STATUS_LABEL[unit.status]}.`);
   }
@@ -495,7 +515,14 @@ export const issueUnit = asyncHandler(async (req, res) => {
   await prisma.$transaction(async (tx) => {
     await tx.bloodUnit.update({ where: { id: unit.id }, data: { status: "ISSUED" } });
     await tx.unitActivity.create({
-      data: { unitId: unit.id, action: "Issued", note, performedById: actor.id },
+      data: {
+        unitId: unit.id,
+        action: "Issued",
+        note,
+        performedById: actor.id,
+        // Use the issue date staff entered (noon Manila time), so the history and reports show it.
+        ...(data.issuedDate && data.issuedDate !== manilaTodayString() ? { occurredAt: new Date(`${data.issuedDate}T12:00:00+08:00`) } : {}),
+      },
     });
     await logAudit(tx, {
       userId: actor.id,
@@ -510,3 +537,87 @@ export const issueUnit = asyncHandler(async (req, res) => {
   const updated = await loadUnit(unit.id);
   res.status(201).json({ unit: serializeUnit(updated, await latestActivity(unit.id)) });
 });
+
+// ───────────── Issued and Disposed Blood Units ─────────────
+
+const closedQuerySchema = z.object({
+  type: z.enum(["issued", "disposed"], { message: "Type must be issued or disposed." }).optional(),
+  bloodType: bloodTypeInput.optional(),
+  search: z.string().trim().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(500).default(25),
+});
+
+// Units that have left the inventory for good: Issued or Disposed. Newest first.
+// Each row carries the date and the remarks from the unit's own history entry, so
+// nothing is copied or duplicated; the full traceability trail stays on the unit.
+export const listClosedUnits = asyncHandler(async (req, res) => {
+  const q = closedQuerySchema.parse(req.query);
+  await sweepExpiredUnits();
+
+  const statuses: UnitStatus[] = q.type === "issued" ? ["ISSUED"] : q.type === "disposed" ? ["DISPOSED"] : ["ISSUED", "DISPOSED"];
+  const base: Prisma.BloodUnitWhereInput = {
+    ...(q.bloodType ? { bloodType: q.bloodType } : {}),
+    ...(q.search
+      ? {
+          OR: [
+            { id: { contains: q.search, mode: "insensitive" } },
+            { donationId: { contains: q.search, mode: "insensitive" } },
+            { donation: { donor: { name: { contains: q.search, mode: "insensitive" } } } },
+          ],
+        }
+      : {}),
+  };
+  const where: Prisma.BloodUnitWhereInput = { ...base, status: { in: statuses } };
+
+  const [units, total, issuedTotal, disposedTotal] = await Promise.all([
+    prisma.bloodUnit.findMany({
+      where,
+      include: unitInclude,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: (q.page - 1) * q.pageSize,
+      take: q.pageSize,
+    }),
+    prisma.bloodUnit.count({ where }),
+    prisma.bloodUnit.count({ where: { ...base, status: "ISSUED" } }),
+    prisma.bloodUnit.count({ where: { ...base, status: "DISPOSED" } }),
+  ]);
+
+  const entries = units.length
+    ? await prisma.unitActivity.findMany({
+        where: { unitId: { in: units.map((u) => u.id) }, action: { in: ["Issued", "Disposed"] } },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      })
+    : [];
+  const entryOf = new Map<string, (typeof entries)[number]>();
+  for (const e of entries) if (!entryOf.has(e.unitId)) entryOf.set(e.unitId, e); // newest first: keep the latest
+
+  res.json({
+    items: units.map((u) => {
+      const e = entryOf.get(u.id);
+      return {
+        id: u.id,
+        donationId: u.donationId,
+        donorId: u.donation.donorId,
+        donorName: u.donation.donor.name,
+        bloodType: BLOOD_TYPE_LABEL[u.bloodType],
+        component: COMPONENT_LABEL[u.component],
+        donationDate: fromDbDate(u.collectionDate),
+        expirationDate: fromDbDate(u.expirationDate),
+        status: UNIT_STATUS_LABEL[u.status],
+        kind: u.status === "ISSUED" ? "Issued" : "Disposed",
+        closedDate: e ? manilaDateOf(e.occurredAt) : fromDbDate(u.updatedAt),
+        remarks: e?.note ?? "",
+      };
+    }),
+    total,
+    page: q.page,
+    pageSize: q.pageSize,
+    counts: { issued: issuedTotal, disposed: disposedTotal },
+  });
+});
+
+// A timestamp's calendar date in Philippine time (the server clock is UTC).
+function manilaDateOf(d: Date): string {
+  return new Date(d.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}

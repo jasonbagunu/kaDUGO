@@ -69,8 +69,10 @@ const listQuerySchema = z.object({
 // ───────────── calculated numbers ─────────────
 
 interface EventCounts {
-  preRegistered: number;
+  preRegistered: number; // signed up and still waiting (not yet confirmed as Arrived / Did Not Arrive)
   arrived: number;
+  didNotArrive: number;
+  totalRegistered: number; // every sign-up, whatever its status
   eligibleDonors: number;
   donations: number;
   bloodUnits: number;
@@ -78,15 +80,20 @@ interface EventCounts {
 
 // These numbers are never stored; they are counted from the related rows so
 // they can never disagree with the real records.
-//   preRegistered  = everyone who signed up
+//   preRegistered  = signed up and still "Pre-registered" (waiting). When staff mark
+//                    someone as Arrived this goes down by one and "arrived" goes up by one.
 //   arrived        = marked as arrived on the day
+//   didNotArrive   = marked as Did Not Arrive
+//   totalRegistered = all sign-ups (preRegistered + arrived + didNotArrive)
+// Each person is counted once, by their CURRENT status, so changing a status several
+// times can never count them twice.
 //   eligibleDonors = arrived, minus those deferred at screening
 //   donations      = donation records linked to the event
 //   bloodUnits     = blood units created from those donations
 export async function countsFor(eventIds: string[]): Promise<Map<string, EventCounts>> {
   const result = new Map<string, EventCounts>();
   for (const id of eventIds) {
-    result.set(id, { preRegistered: 0, arrived: 0, eligibleDonors: 0, donations: 0, bloodUnits: 0 });
+    result.set(id, { preRegistered: 0, arrived: 0, didNotArrive: 0, totalRegistered: 0, eligibleDonors: 0, donations: 0, bloodUnits: 0 });
   }
   if (eventIds.length === 0) return result;
 
@@ -112,7 +119,9 @@ export async function countsFor(eventIds: string[]): Promise<Map<string, EventCo
     const c = result.get(row.eventId);
     if (!c) continue;
     const n = row._count._all;
-    c.preRegistered += n;
+    c.totalRegistered += n;
+    if (row.attendance === "PRE_REGISTERED") c.preRegistered += n;
+    if (row.attendance === "DID_NOT_ARRIVE") c.didNotArrive += n;
     if (row.attendance === "ARRIVED") {
       c.arrived += n;
       if (row.outcome !== "DEFERRED") c.eligibleDonors += n;
@@ -230,7 +239,7 @@ export const createEvent = asyncHandler(async (req, res) => {
     return created;
   });
 
-  res.status(201).json({ event: serializeEvent(event, { preRegistered: 0, arrived: 0, eligibleDonors: 0, donations: 0, bloodUnits: 0 }) });
+  res.status(201).json({ event: serializeEvent(event, { preRegistered: 0, arrived: 0, didNotArrive: 0, totalRegistered: 0, eligibleDonors: 0, donations: 0, bloodUnits: 0 }) });
 });
 
 export const updateEvent = asyncHandler(async (req, res) => {

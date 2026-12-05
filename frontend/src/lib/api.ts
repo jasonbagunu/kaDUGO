@@ -128,8 +128,10 @@ export interface ApiEvent {
   registrationOpen: boolean;
   publicToken: string;
   createdAt: string;
-  preRegistered: number;
+  preRegistered: number; // signed up and still waiting; goes down by one when someone is marked Arrived
   arrived: number;
+  didNotArrive: number;
+  totalRegistered: number; // every sign-up, whatever its status
   eligibleDonors: number;
   donations: number;
   bloodUnits: number;
@@ -151,6 +153,8 @@ export interface ApiPreReg {
   email: string;
   address: string;
   bloodType: string | null;
+  lastDonationDate: string | null; // "When was your last blood donation?"
+  firstTimeDonor: boolean | null; // true = "This is my first time donating blood"; null with no date = not answered
   registeredAt: string;
   date: string;
   attendance: ApiAttendance;
@@ -306,6 +310,26 @@ export interface ApiUnit {
   lastActivityAction: string;
 }
 
+// One row of the Issued and Disposed Blood Units page.
+export interface ApiClosedUnit {
+  id: string;
+  donationId: string;
+  donorId: string;
+  donorName: string;
+  bloodType: string;
+  component: string;
+  donationDate: string;
+  expirationDate: string;
+  status: string; // "Issued" | "Disposed"
+  kind: "Issued" | "Disposed";
+  closedDate: string; // date issued or disposed
+  remarks: string; // who it was issued to, or the reason for disposal
+}
+
+export interface ApiClosedUnitsPage extends Paged<ApiClosedUnit> {
+  counts: { issued: number; disposed: number };
+}
+
 export interface ApiUnitDetail {
   unit: ApiUnit;
   donation: { id: string; date: string; status: string; personnel: string; notes: string };
@@ -338,12 +362,13 @@ export interface ApiInventorySummary {
     pendingTesting: number;
     expired: number;
     issued?: number;
+    disposed?: number;
     expiringSoon: number;
     lowStockThreshold: number;
     isLowStock: boolean;
     isNoStock?: boolean;
   }[];
-  totals: { usable: number; quarantined: number; notUsable: number; pendingTesting: number; expired: number; expiringSoon: number };
+  totals: { usable: number; quarantined: number; notUsable: number; pendingTesting: number; expired: number; issued?: number; disposed?: number; expiringSoon: number };
   byComponent: { component: string; usable: number }[];
 }
 
@@ -360,18 +385,22 @@ export interface ApiOverview {
     expiringSoonUnits: number;
     quarantinedUnits: number;
     notUsableUnits: number;
+    issuedUnits: number;
+    disposedUnits: number;
+    issuedInPeriod: number;
+    disposedInPeriod: number;
     pendingTestingUnits: number;
     expiredUnitsThisMonth: number;
     upcomingEvents: number;
     nextEventDate: string | null;
   };
-  donationTrends: { key: string; month: string; year: number; donations: number; units: number }[];
+  donationTrends: { key: string; month: string; year: number; donations: number; units: number; issued: number; disposed: number }[];
   trend: { current: number; previous: number; changePercent: number | null; comparedWith: string };
   unitStatus: { name: string; value: number; percent: number }[];
   usabilityRates: { name: string; value: number; percent: number }[];
   testingOutcomes: { name: string; value: number }[];
   inventoryByBloodType: { type: string; units: number; status: string }[];
-  eventPerformance: { id: string; name: string; date: string; preRegistered: number; arrived: number; donations: number; bloodUnits: number }[];
+  eventPerformance: { id: string; name: string; date: string; registered: number; preRegistered: number; arrived: number; donations: number; bloodUnits: number }[];
 }
 
 export interface ApiDashboard {

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate, requireRole } from "../middleware/auth";
 import {
-  addUnitActivity, changeUnitStatus, getBloodUnit, issueUnit, listBloodUnits, recordTest, updateUnitStorage,
+  addUnitActivity, changeUnitStatus, getBloodUnit, issueUnit, listBloodUnits, listClosedUnits, recordTest, updateUnitStorage,
 } from "../controllers/bloodUnits.controller";
 
 const router = Router();
@@ -14,6 +14,7 @@ router.use(authenticate, requireRole("MEDICAL_STAFF"));
 // created automatically when a donation is recorded, and is never deleted, so
 // every unit stays traceable back to its donor and donation.
 router.get("/", listBloodUnits);
+router.get("/closed", listClosedUnits); // Issued and Disposed records (before "/:id")
 router.get("/:id", getBloodUnit);
 router.post("/:id/tests", recordTest);
 router.patch("/:id/status", changeUnitStatus);

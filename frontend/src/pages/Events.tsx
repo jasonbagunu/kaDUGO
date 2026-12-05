@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Plus, Calendar, MapPin, Users, Droplets, ChevronRight, Trash2, RotateCcw } from "lucide-react";
+import { Plus, Calendar, MapPin, Users, Droplets, ChevronRight, ChevronDown, Trash2, RotateCcw } from "lucide-react";
 import { Badge, PageHeader, PrimaryButton, SearchInput, Select, Toast } from "../components/ui";
 import EventFormModal from "../components/EventFormModal";
 import RemoveEventModal, { type RemoveResult } from "../components/RemoveEventModal";
+import EventPreRegList from "../components/EventPreRegList";
 import Pagination from "../components/Pagination";
 import { useData } from "../context/DataContext";
 import { useApi, useDebounced } from "../lib/useApi";
@@ -29,6 +30,9 @@ export default function Events() {
   const [status, setStatus] = useState("");
   const [view, setView] = useState<"active" | "removed">("active");
   const [removeTarget, setRemoveTarget] = useState<ApiEvent | null>(null);
+  // Events whose pre-registered donors list is open (each event has its own list).
+  const [openLists, setOpenLists] = useState<Set<string>>(new Set());
+  const toggleList = (id: string) => setOpenLists((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const q = useDebounced(search.trim(), 300);
@@ -143,9 +147,10 @@ export default function Events() {
       {/* Event cards */}
       <div className="space-y-3">
         {filtered.map((event) => {
-          const conversionRate = event.preRegistered > 0
-            ? Math.round((event.donations / event.preRegistered) * 100)
+          const conversionRate = event.totalRegistered > 0
+            ? Math.round((event.donations / event.totalRegistered) * 100)
             : 0;
+          const listOpen = openLists.has(event.id);
 
           return (
             <div key={event.id} className="bg-white rounded-xl border border-[#E8E5E2] shadow-sm hover:border-[#D0C8C2] transition-colors">
@@ -189,8 +194,9 @@ export default function Events() {
                 </div>
 
                 {/* Stats row */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4 pt-4 border-t border-[#E8E5E2]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-[#E8E5E2]">
                   {[
+                    { label: "Total Sign-ups", value: event.totalRegistered, icon: Users },
                     { label: "Pre-Registered", value: event.preRegistered, icon: Users },
                     { label: "Arrived", value: event.arrived, icon: Users },
                     { label: "Eligible", value: event.eligibleDonors, icon: Users },
@@ -204,10 +210,10 @@ export default function Events() {
                   ))}
                 </div>
 
-                {event.status !== "Upcoming" && event.preRegistered > 0 && (
+                {event.status !== "Upcoming" && event.totalRegistered > 0 && (
                   <div className="mt-3">
                     <div className="flex items-center justify-between text-xs text-[#6B7280] mb-1">
-                      <span>Conversion rate (donations / pre-registered)</span>
+                      <span>Conversion rate (donations / total sign-ups)</span>
                       <span className="font-semibold text-[#1C1C2E]">{conversionRate}%</span>
                     </div>
                     <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -215,6 +221,24 @@ export default function Events() {
                     </div>
                   </div>
                 )}
+
+                {/* Everyone who pre-registered for THIS event */}
+                <div className="mt-4 pt-3 border-t border-[#E8E5E2]">
+                  <button
+                    onClick={() => toggleList(event.id)}
+                    aria-expanded={listOpen}
+                    data-testid={`prereg-toggle-${event.id}`}
+                    className="flex items-center gap-2 text-sm font-medium text-[#7C2D3E] hover:text-[#6B2535] cursor-pointer"
+                  >
+                    {listOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    Pre-registered donors ({event.totalRegistered})
+                  </button>
+                  {listOpen && (
+                    <div className="mt-3">
+                      <EventPreRegList eventId={event.id} compact onChanged={reload} />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           );

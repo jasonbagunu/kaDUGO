@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import AddressSelect from "../components/AddressSelect";
 import EventContactInfo from "../components/EventContactInfo";
 import { PhoneInput, phMobileError } from "../components/inputs";
+import LastDonationField, { EMPTY_LAST_DONATION, lastDonationProblem } from "../components/LastDonationField";
 import { ApiError, errorMessage, type ApiPublicEvent } from "../lib/api";
 import { DONOR_AGE, ageFromDob, ageNotice, todayLocal } from "../lib/age";
 import { EMPTY_ADDRESS, isAddressComplete, type AddressValue } from "../lib/phAddress";
@@ -69,6 +70,8 @@ export default function PublicRegistration() {
     }
     if (phMobileError(form.contact) || form.contact.length !== 11) return setFormError("Enter an 11-digit mobile number that starts with 09.");
     if (!isAddressComplete(form.address)) return setFormError("Complete your address: region, province, city/municipality and barangay.");
+    const lastDonationError = lastDonationProblem({ lastDonationDate: form.lastDonationDate, firstTimeDonor: form.firstTimeDonor }, true, form.dob);
+    if (lastDonationError) return setFormError(lastDonationError);
     setSubmitting(true);
     try {
       const r = await publicCall<{ reference: string; needsParentalConsent?: boolean }>(
@@ -86,7 +89,8 @@ export default function PublicRegistration() {
 
   const [form, setForm] = useState<{
     name: string; dob: string; sex: string; contact: string; email: string; address: AddressValue; bloodType: string;
-  }>({ name: "", dob: "", sex: "", contact: "", email: "", address: EMPTY_ADDRESS, bloodType: "" });
+    lastDonationDate: string; firstTimeDonor: boolean;
+  }>({ name: "", dob: "", sex: "", contact: "", email: "", address: EMPTY_ADDRESS, bloodType: "", ...EMPTY_LAST_DONATION });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const age = ageFromDob(form.dob);
   const notice = ageNotice(age);
@@ -262,6 +266,12 @@ export default function PublicRegistration() {
               <F label="Contact Number" required><PhoneInput required value={form.contact} onChange={(v) => set("contact", v)} /></F>
               <F label="Email Address"><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="your@email.com" className="pub-input" /></F>
             </div>
+            <LastDonationField
+              idPrefix="public-last-donation"
+              inputClassName="pub-input"
+              value={{ lastDonationDate: form.lastDonationDate, firstTimeDonor: form.firstTimeDonor }}
+              onChange={(v) => setForm((f) => ({ ...f, ...v }))}
+            />
             <div>
               <p className="text-sm font-medium text-[#1C1C2E] mb-2">Home Address <span className="text-[#7C2D3E]">*</span></p>
               <AddressSelect value={form.address} onChange={(a) => set("address", a)} idPrefix="public" />

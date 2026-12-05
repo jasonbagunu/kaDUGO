@@ -5,9 +5,10 @@ import ExcelJS from "exceljs";
 export interface AnalyticsReportData {
   dateRangeLabel: string;
   donationTrends: { month: string; donations: number; units: number }[];
+  closedTrends: { month: string; issued: number; disposed: number }[];
   inventoryByType: { type: string; units: number; status?: string }[];
   testingOutcomes: { name: string; value: number }[];
-  eventPerformance: { name: string; preRegistered: number; donations: number; units: number }[];
+  eventPerformance: { name: string; registered: number; arrived: number; donations: number; units: number }[];
   unitStatus: { name: string; value: number }[];
   usabilityRates: { name: string; value: number }[];
 }
@@ -104,7 +105,8 @@ const sections = (d: AnalyticsReportData) => {
     trends: { head: ["Month", "Donations", "Blood Units"], body: d.donationTrends.map((r) => [r.month, r.donations, r.units] as Row), foot: ["Total", d.donationTrends.reduce((s, r) => s + r.donations, 0), d.donationTrends.reduce((s, r) => s + r.units, 0)] as Row },
     inventory: { head: ["Blood Type", "Usable Units", "Status"], body: d.inventoryByType.map((r) => [r.type, r.units, r.status ?? (r.units === 0 ? "No Stock" : "In Stock")] as Row) },
     testing: { head: ["Outcome", "Count"], body: d.testingOutcomes.map((r) => [r.name, r.value] as Row), foot: ["Total", sum(d.testingOutcomes)] as Row },
-    events: { head: ["Event", "Pre-Registered", "Donations", "Blood Units"], body: d.eventPerformance.map((r) => [r.name, r.preRegistered, r.donations, r.units] as Row) },
+    events: { head: ["Event", "Sign-ups", "Arrived", "Donations", "Blood Units"], body: d.eventPerformance.map((r) => [r.name, r.registered, r.arrived, r.donations, r.units] as Row) },
+    closed: { head: ["Month", "Issued", "Disposed"], body: d.closedTrends.map((r) => [r.month, r.issued, r.disposed] as Row), foot: ["Total", d.closedTrends.reduce((s, r) => s + r.issued, 0), d.closedTrends.reduce((s, r) => s + r.disposed, 0)] as Row },
     status: { head: ["Status", "Units"], body: d.unitStatus.map((r) => [r.name, r.value] as Row), foot: ["Total", sum(d.unitStatus)] as Row },
     usability: { head: ["Category", "Rate (%)"], body: d.usabilityRates.map((r) => [r.name, r.value] as Row) },
   };
@@ -118,7 +120,7 @@ export function generateReportPDF(data: AnalyticsReportData) {
 
   const totalDonations = data.donationTrends.reduce((s, d) => s + d.donations, 0);
   const totalUnits = data.donationTrends.reduce((s, d) => s + d.units, 0);
-  const totalPreReg = data.eventPerformance.reduce((s, e) => s + e.preRegistered, 0);
+  const totalPreReg = data.eventPerformance.reduce((s, e) => s + e.registered, 0);
   const usableRate = data.usabilityRates.find((u) => u.name === "Usable")?.value ?? 0;
   const noStock = data.inventoryByType.filter((t) => t.units === 0).map((t) => t.type);
 
@@ -150,23 +152,9 @@ export function generateReportPDF(data: AnalyticsReportData) {
   y = pdfSection(doc, y, "Testing Outcomes", s.testing.head, s.testing.body, { foot: s.testing.foot });
   y = pdfSection(doc, y, "Event Performance", s.events.head, s.events.body);
   y = pdfSection(doc, y, "Blood Unit Status", s.status.head, s.status.body, { foot: s.status.foot });
+  y = pdfSection(doc, y, "Issued and Disposed Blood Units", s.closed.head, s.closed.body, { foot: s.closed.foot });
   pdfFooters(doc, "kaDUGO Analytics Report");
   doc.save(`kaDUGO-Analytics-Report-${fileDate()}.pdf`);
-}
-
-/** "Export PDF" — data tables only, compact, same look as the report. */
-export function exportDataPDF(data: AnalyticsReportData) {
-  const doc = new jsPDF();
-  let y = pdfBanner(doc, "Analytics Data Export", `${data.dateRangeLabel}  •  Generated ${todayLabel()}`, false);
-  const s = sections(data);
-  y = pdfSection(doc, y, "Donation Trends", s.trends.head, s.trends.body, { foot: s.trends.foot });
-  y = pdfSection(doc, y, "Inventory by Blood Type", s.inventory.head, s.inventory.body, { stock: [1] });
-  y = pdfSection(doc, y, "Testing Outcomes", s.testing.head, s.testing.body, { foot: s.testing.foot });
-  y = pdfSection(doc, y, "Event Performance", s.events.head, s.events.body);
-  y = pdfSection(doc, y, "Blood Unit Status", s.status.head, s.status.body, { foot: s.status.foot });
-  pdfSection(doc, y, "Usability Rates", s.usability.head, s.usability.body);
-  pdfFooters(doc, "kaDUGO Analytics Data");
-  doc.save(`kaDUGO-Analytics-Data-${fileDate()}.pdf`);
 }
 
 /**
@@ -183,13 +171,13 @@ export async function exportDataExcel(data: AnalyticsReportData) {
     headerFooter: { oddFooter: "&LkaDUGO Analytics Report&RPage &P of &N" },
     views: [{ showGridLines: false }],
   });
-  // A-D: wide table | E: gap | F-H | I: gap | J-K
-  const widths = [30, 14, 14, 14, 3, 16, 14, 14, 3, 22, 14];
+  // A-E: wide table | F: gap | G-I | J: gap | K-L
+  const widths = [30, 14, 14, 14, 14, 3, 16, 14, 14, 3, 22, 14];
   widths.forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
 
   const BR = "FF7C2D3E", BORDER = { style: "thin" as const, color: { argb: "FFE8E5E2" } };
   const box = { top: BORDER, bottom: BORDER, left: BORDER, right: BORDER };
-  const LAST = 11;
+  const LAST = 12;
 
   // Title block
   ws.mergeCells(1, 1, 1, LAST);
@@ -269,18 +257,20 @@ export async function exportDataExcel(data: AnalyticsReportData) {
   const b1 = 5;
   const e1 = Math.max(
     table(b1, 1, "Donation Trends", s.trends.head, s.trends.body, { foot: s.trends.foot }),
-    table(b1, 6, "Inventory by Blood Type", s.inventory.head, s.inventory.body, { stockCol: 1 }),
-    table(b1, 10, "Blood Unit Status", s.status.head, s.status.body, { foot: s.status.foot }),
+    table(b1, 7, "Inventory by Blood Type", s.inventory.head, s.inventory.body, { stockCol: 1 }),
+    table(b1, 11, "Blood Unit Status", s.status.head, s.status.body, { foot: s.status.foot }),
   );
   // Band 2: events | testing + usability stacked
   const b2 = e1 + 1;
-  const testEnd = table(b2, 6, "Testing Outcomes", s.testing.head, s.testing.body, { foot: s.testing.foot });
+  const testEnd = table(b2, 7, "Testing Outcomes", s.testing.head, s.testing.body, { foot: s.testing.foot });
   const e2 = Math.max(
     table(b2, 1, "Event Performance", s.events.head, s.events.body),
     testEnd,
-    table(b2, 10, "Usability Rates", s.usability.head, s.usability.body, { percent: true }),
+    table(b2, 11, "Usability Rates", s.usability.head, s.usability.body, { percent: true }),
   );
-  ws.pageSetup.printArea = `A1:K${e2}`;
+  // Band 3: units issued or disposed each month (they are never part of available stock)
+  const e3 = table(e2 + 1, 1, "Issued and Disposed Blood Units", s.closed.head, s.closed.body, { foot: s.closed.foot });
+  ws.pageSetup.printArea = `A1:L${e3}`;
   ws.views = [{ showGridLines: false, state: "frozen", ySplit: 3 }];
 
   const buffer = await wb.xlsx.writeBuffer();

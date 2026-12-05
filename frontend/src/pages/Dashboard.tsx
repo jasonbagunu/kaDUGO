@@ -11,7 +11,7 @@ const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
 type BT = typeof BLOOD_TYPES[number];
 
 const STATUS_COLORS: Record<string, string> = {
-  Usable: "#166534", Quarantined: "#B45309", "Not Usable": "#991B1B", "Pending Testing": "#6B7280", Expired: "#D1D5DB", Issued: "#1D4ED8",
+  Usable: "#166534", Quarantined: "#B45309", "Not Usable": "#991B1B", "Pending Testing": "#6B7280", Expired: "#D1D5DB", Issued: "#1D4ED8", Disposed: "#4B5563",
 };
 
 function greeting() {
@@ -41,7 +41,7 @@ export default function Dashboard() {
     <div>
       <h1 className="text-2xl font-bold text-[#1C1C2E]" style={{ fontFamily: "Outfit, sans-serif" }}>{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
       <p className="text-sm text-[#6B7280] mt-0.5">
-        {isSuper ? "Here's an overview of system accounts and scheduled events." : "Here's an overview of the Regional Blood Center's blood records and inventory."}
+        {isSuper ? "Here's an overview of system accounts and activity." : "Here's an overview of the Regional Blood Center's blood records and inventory."}
       </p>
     </div>
     <Link to="/manual" className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-[#E8E5E2] bg-white text-[#7C2D3E] hover:bg-[#FDF2F4] transition-colors">
@@ -73,7 +73,7 @@ export default function Dashboard() {
           <KPICard title="System Users" value={sys?.totalUsers ?? 0} icon={<Users className="w-5 h-5 text-[#7C2D3E]" />} iconBg="bg-[#FDF2F4]" sub={`${sys?.activeUsers ?? 0} active · ${sys?.inactiveUsers ?? 0} inactive`} />
           <KPICard title="Admin Accounts" value={sys?.admins ?? 0} icon={<Users className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" sub="System administrators" />
           <KPICard title="Medical Staff Accounts" value={sys?.medicalStaff ?? 0} icon={<Users className="w-5 h-5 text-purple-700" />} iconBg="bg-purple-50" sub="Blood-bank personnel" />
-          <KPICard title="Upcoming Events" value={d.upcomingEvents.count} icon={<Calendar className="w-5 h-5 text-blue-700" />} iconBg="bg-blue-50" sub={`Next: ${d.upcomingEvents.nextDate ?? "—"}`} subColor="text-blue-700" />
+          <KPICard title="Inactive Accounts" value={sys?.inactiveUsers ?? 0} icon={<Users className="w-5 h-5 text-gray-600" />} iconBg="bg-gray-100" sub="Cannot sign in" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[

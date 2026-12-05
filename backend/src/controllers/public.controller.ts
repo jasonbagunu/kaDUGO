@@ -6,7 +6,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { nextId } from "../lib/ids";
 import { dateString, fromDbDate, toDbDate } from "../lib/dates";
 import { EVENT_STATUS_LABEL, bloodTypeInput, sexInput } from "../lib/labels";
-import { optionalEmail, phMobile } from "../lib/validators";
+import { checkLastDonation, lastDonationFields, optionalEmail, phMobile } from "../lib/validators";
 import { addressInputSchema, resolveAddress } from "../lib/address";
 import { DONOR_AGE, ageOn, checkAge, eligibilityForDonors } from "../lib/eligibility";
 import { dedupeKey } from "../lib/donorMatch";
@@ -23,6 +23,13 @@ const preRegisterSchema = z.object({
   address: addressInputSchema,
   // "Blood type (if known)": an empty choice means unknown.
   bloodType: z.preprocess((v) => (v === "" || v === null ? undefined : v), bloodTypeInput.optional()),
+  // "When was your last blood donation?" (a date, or first-time donor)
+  ...lastDonationFields,
+}).superRefine((d, ctx) => {
+  checkLastDonation(d, ctx, true);
+  if (d.lastDonationDate && d.dob && d.lastDonationDate < d.dob) {
+    ctx.addIssue({ code: "custom", path: ["lastDonationDate"], message: "The last donation date cannot be before your date of birth." });
+  }
 });
 
 const acceptsRegistrations = (e: DonationEvent) =>
@@ -121,6 +128,8 @@ export const preRegister = asyncHandler(async (req, res) => {
         addressDetails: details as unknown as Prisma.InputJsonValue,
         dedupeKey: key,
         bloodType: data.bloodType,
+        lastDonationDate: data.lastDonationDate ? toDbDate(data.lastDonationDate) : null,
+        firstTimeDonor: data.firstTimeDonor ? true : data.lastDonationDate ? false : null,
       },
     });
   });
